@@ -1,0 +1,26 @@
+ocr:
+  engine: tesseract
+  confidence_threshold: 0.6
+  languages: [spa, eng]
+  preprocess:
+    grayscale: true
+    threshold: 150
+    denoise: true
+
+extraccion:
+  tabla_min_rows: 2
+  tabla_min_cols: 2
+  tabla_detection_method: camelot
+  max_pages: 50
+
+plantilla_matching:
+  similarity_threshold: 0.7
+  min_columns_match: 3
+
+kpi:
+  periods_default: 3
+  decimal_precision: 2
+
+resumen:
+  max_tokens: 2000
+  temperature: 0.3

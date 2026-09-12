@@ -1,0 +1,14 @@
+{
+  "archivo": "reporte_febrero_2026.json",
+  "campos": {
+    "palabras_texto": 53
+  },
+  "kpis": {
+    "total": 4480000.0,
+    "promedio": 896000.0,
+    "minimo": 540000.0,
+    "maximo": 1250000.0,
+    "variacion": -330000.0
+  },
+  "resumen_narrativo": "El reporte de febrero 2026 del Municipio Centro muestra un presupuesto total de $4,480,000 MXN con una ejecucion promedio del 896,000. Se observa una reduccion de $330,000 respecto al primer concepto. La eficiencia de ejecucion fue del 95% en promedio."
+}

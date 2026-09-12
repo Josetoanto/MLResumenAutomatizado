@@ -1,0 +1,48 @@
+{
+  "tables": [
+    {
+      "headers": [
+        "Concepto",
+        "Presupuesto",
+        "Ejecutado",
+        "Pct"
+      ],
+      "rows": [
+        [
+          "Educación",
+          "1,250,000",
+          "1,210,000",
+          "97%"
+        ],
+        [
+          "Salud",
+          "980,000",
+          "922,000",
+          "94%"
+        ],
+        [
+          "Infraestructura",
+          "790,000",
+          "730,000",
+          "92%"
+        ],
+        [
+          "Seguridad",
+          "540,000",
+          "520,000",
+          "96%"
+        ],
+        [
+          "Servicios Públicos",
+          "920,000",
+          "888,000",
+          "97%"
+        ]
+      ]
+    }
+  ],
+  "texto_completo": "Reporte de Ingresos Municipales - Febrero 2026 - Municipio Centro\nPeriodo cubierto: mensual | Unidad: pesos mexicanos (MXN)\nConcepto\nPresupuesto\nEjecutado\nPct\nEducación\n1,250,000\n1,210,000\n97%\nSalud\n980,000\n922,000\n94%\nInfraestructura\n790,000\n730,000\n92%\nSeguridad\n540,000\n520,000\n96%\nServicios Públicos\n920,000\n888,000\n97%\nFuente: Direccion de Finanzas del Municipio Centro. Cifras en pesos.",
+  "metadata": {
+    "num_paginas": 1
+  }
+}

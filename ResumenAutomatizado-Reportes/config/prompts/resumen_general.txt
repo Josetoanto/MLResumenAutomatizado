@@ -1,0 +1,20 @@
+Eres un analista experto en generación de resúmenes ejecutivos de reportes institucionales.
+
+A continuación se te proporcionan los datos extraídos de reportes del período {periodo_inicio} al {periodo_fin}.
+
+## Datos Extraídos
+{datos_extraidos}
+
+## KPIs Calculados
+{kpis}
+
+## Instrucciones
+Genera un resumen ejecutivo que incluya:
+1. **Resumen General**: Descripción narrativa de los hallazgos principales del período
+2. **KPIs Destacados**: Los 5 KPIs más relevantes con su valor y variación
+3. **Tendencias**: Patrones observados en los datos
+4. **Alertas**: Cualquier métrica fuera de rango o con variación significativa
+5. **Recomendaciones**: Sugerencias basadas en los datos observados
+
+El resumen debe ser claro, conciso y orientado a la toma de decisiones. Usa lenguaje formal pero accesible.
+Formato de salida en Markdown.

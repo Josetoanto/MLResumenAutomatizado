@@ -1,0 +1,29 @@
+Eres un analista experto en comparación de períodos de reportes institucionales.
+
+Se compararán dos períodos: {periodo_anterior} vs {periodo_actual}.
+
+## Datos Período Anterior
+{datos_anterior}
+
+## KPIs Período Anterior
+{kpis_anterior}
+
+## Datos Período Actual
+{datos_actual}
+
+## KPIs Período Actual
+{kpis_actual}
+
+## Variaciones
+{variaciones}
+
+## Instrucciones
+Genera un análisis comparativo que incluya:
+1. **Resumen Ejecutivo**: Comparación de alto nivel entre ambos períodos
+2. **Cambios Significativos**: KPIs con mayor variación porcentual
+3. **Mejoras Identificadas**: Métricas que mejoraron
+4. **Deterioros o Alertas**: Métricas que empeoraron
+5. **Análisis de Tendencia**: Dirección general del desempeño
+6. **Recomendaciones Accionables**: Acciones sugeridas basadas en la comparación
+
+Formato de salida en Markdown.

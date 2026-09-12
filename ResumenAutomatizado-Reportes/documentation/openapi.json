@@ -1,0 +1,465 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "ResumenAutomatizado-Reportes",
+    "description": "API para extracción de datos de reportes PDF y generación de resúmenes ejecutivos.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8000",
+      "description": "Servidor de desarrollo local"
+    }
+  ],
+  "tags": [
+    {"name": "health", "description": "Estado del servicio"},
+    {"name": "reportes", "description": "Carga y consulta de reportes PDF"},
+    {"name": "resumenes", "description": "Generación y consulta de resúmenes"},
+    {"name": "kpis", "description": "KPIs y tendencias"}
+  ],
+  "paths": {
+    "/": {
+      "get": {
+        "tags": ["health"],
+        "summary": "Salud básica",
+        "operationId": "root",
+        "responses": {
+          "200": {
+            "description": "Servicio disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {"type": "string", "example": "ok"},
+                    "service": {"type": "string", "example": "ResumenAutomatizado-Reportes"}
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health": {
+      "get": {
+        "tags": ["health"],
+        "summary": "Estado del servicio y la base de datos",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "Estado del servicio",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/HealthResponse"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reportes": {
+      "post": {
+        "tags": ["reportes"],
+        "summary": "Carga un reporte PDF y extrae sus datos",
+        "operationId": "subir_reporte",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": {"type": "string", "format": "binary", "description": "Archivo PDF (.pdf)"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reporte procesado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reporte_id": {"type": "integer", "example": 1},
+                    "nombre_archivo": {"type": "string", "example": "reporte_enero_2026.pdf"},
+                    "periodo": {"type": "string", "example": "2026-01"},
+                    "estado_procesamiento": {"type": "string", "example": "completado"}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Archivo no válido o excede MAX_PDF_SIZE_MB"},
+          "409": {"description": "El PDF ya fue procesado (hash duplicado)"},
+          "500": {"description": "Error interno durante el procesamiento"}
+        }
+      },
+      "get": {
+        "tags": ["reportes"],
+        "summary": "Lista los reportes registrados",
+        "operationId": "listar_reportes",
+        "parameters": [
+          {"name": "skip", "in": "query", "schema": {"type": "integer", "default": 0}},
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "default": 100}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de reportes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {"$ref": "#/components/schemas/ReporteResponse"}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reportes/lote": {
+      "post": {
+        "tags": ["reportes"],
+        "summary": "Carga varios PDFs en lote",
+        "operationId": "subir_lote",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["files"],
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "items": {"type": "string", "format": "binary"}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reportes procesados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "procesados": {"type": "integer", "example": 3},
+                    "reportes": {"type": "array", "items": {"type": "integer"}, "example": [1, 2, 3]}
+                  }
+                }
+              }
+            }
+          },
+          "500": {"description": "Error en el lote"}
+        }
+      }
+    },
+    "/reportes/{reporte_id}": {
+      "get": {
+        "tags": ["reportes"],
+        "summary": "Obtiene un reporte por ID",
+        "operationId": "obtener_reporte",
+        "parameters": [
+          {"name": "reporte_id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Reporte encontrado",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/ReporteResponse"}}
+            }
+          },
+          "404": {"description": "Reporte no encontrado"}
+        }
+      }
+    },
+    "/reportes/{reporte_id}/extraccion": {
+      "get": {
+        "tags": ["reportes"],
+        "summary": "Obtiene la extracción de un reporte",
+        "operationId": "obtener_extraccion",
+        "parameters": [
+          {"name": "reporte_id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Extracción encontrada",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/ExtraccionResponse"}}
+            }
+          },
+          "404": {"description": "Extracción no encontrada"}
+        }
+      }
+    },
+    "/resumenes/generar": {
+      "post": {
+        "tags": ["resumenes"],
+        "summary": "Genera un resumen para un rango de periodos",
+        "operationId": "generar_resumen",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref": "#/components/schemas/ResumenGenerarRequest"}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Resumen generado",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/ResumenResponse"}}
+            }
+          },
+          "400": {"description": "No hay KPIs en el rango solicitado"},
+          "500": {"description": "Error generando resumen"}
+        }
+      }
+    },
+    "/resumenes": {
+      "get": {
+        "tags": ["resumenes"],
+        "summary": "Lista los resúmenes generados",
+        "operationId": "listar_resumenes",
+        "parameters": [
+          {"name": "skip", "in": "query", "schema": {"type": "integer", "default": 0}},
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "default": 100}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de resúmenes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {"$ref": "#/components/schemas/ResumenResponse"}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/resumenes/{resumen_id}": {
+      "get": {
+        "tags": ["resumenes"],
+        "summary": "Obtiene un resumen por ID",
+        "operationId": "obtener_resumen",
+        "parameters": [
+          {"name": "resumen_id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Resumen encontrado",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/ResumenResponse"}}
+            }
+          },
+          "404": {"description": "Resumen no encontrado"}
+        }
+      }
+    },
+    "/resumenes/{resumen_id}/comparar": {
+      "get": {
+        "tags": ["resumenes"],
+        "summary": "Compara el periodo del resumen contra un periodo anterior",
+        "operationId": "comparar_resumen",
+        "parameters": [
+          {"name": "resumen_id", "in": "path", "required": true, "schema": {"type": "integer"}},
+          {
+            "name": "periodo_anterior",
+            "in": "query",
+            "required": true,
+            "schema": {"type": "string", "example": "2025-12"}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Comparación entre periodos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["periodo_anterior", "periodo_actual", "kpis_anterior", "kpis_actual", "variaciones", "narrativa"],
+                  "properties": {
+                    "periodo_anterior": {"type": "string", "example": "2025-12"},
+                    "periodo_actual": {"type": "string", "example": "2026-01"},
+                    "kpis_anterior": {"type": "array", "items": {"$ref": "#/components/schemas/KPICompact"}},
+                    "kpis_actual": {"type": "array", "items": {"$ref": "#/components/schemas/KPICompact"}},
+                    "variaciones": {
+                      "type": "object",
+                      "additionalProperties": {"type": "number"},
+                      "example": {"total_Presupuesto": 6.1}
+                    },
+                    "narrativa": {"type": "string", "example": "## Análisis comparativo ..."}
+                  }
+                }
+              }
+            }
+          },
+          "400": {"description": "Faltan KPIs en alguno de los periodos"},
+          "404": {"description": "Resumen no encontrado"}
+        }
+      }
+    },
+    "/kpis": {
+      "get": {
+        "tags": ["kpis"],
+        "summary": "Lista KPIs con filtros opcionales",
+        "operationId": "listar_kpis",
+        "parameters": [
+          {"name": "periodo", "in": "query", "schema": {"type": "string", "example": "2026-01"}},
+          {"name": "nombre_kpi", "in": "query", "schema": {"type": "string", "example": "total_Presupuesto"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "KPIs filtrados",
+            "content": {
+              "application/json": {"schema": {"$ref": "#/components/schemas/KPIsResponse"}}
+            }
+          }
+        }
+      }
+    },
+    "/kpis/tendencia": {
+      "get": {
+        "tags": ["kpis"],
+        "summary": "Serie temporal de un KPI",
+        "operationId": "tendencia_kpi",
+        "parameters": [
+          {"name": "nombre", "in": "query", "required": true, "schema": {"type": "string", "example": "total_Ejecutado"}},
+          {"name": "periodos", "in": "query", "schema": {"type": "integer", "default": 3}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Serie temporal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {"$ref": "#/components/schemas/KPIResponse"}
+                }
+              }
+            }
+          },
+          "404": {"description": "No hay KPIs para el nombre solicitado"}
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ReporteResponse": {
+        "type": "object",
+        "required": ["id", "nombre_archivo", "periodo", "municipio_area", "estado_procesamiento", "creado_en"],
+        "properties": {
+          "id": {"type": "integer"},
+          "nombre_archivo": {"type": "string", "example": "reporte_enero_2026.pdf"},
+          "fecha_reporte": {"type": "string", "format": "date", "example": "2026-01-15"},
+          "periodo": {"type": "string", "example": "2026-01"},
+          "municipio_area": {"type": "string", "example": "Centro"},
+          "hash_archivo": {"type": "string", "example": "a3f5d2b1..."},
+          "estado_procesamiento": {"type": "string", "example": "completado"},
+          "creado_en": {"type": "string", "format": "date-time"}
+        }
+      },
+      "ExtraccionResponse": {
+        "type": "object",
+        "required": ["id", "reporte_id", "datos_extraidos", "confianza_ocr", "tiempo_procesamiento"],
+        "properties": {
+          "id": {"type": "integer"},
+          "reporte_id": {"type": "integer"},
+          "datos_extraidos": {"type": "object", "additionalProperties": true},
+          "confianza_ocr": {"type": "number", "format": "float", "example": 0.9},
+          "tiempo_procesamiento": {"type": "number", "format": "float", "example": 0.18}
+        }
+      },
+      "ResumenGenerarRequest": {
+        "type": "object",
+        "required": ["periodo_inicio", "periodo_fin"],
+        "properties": {
+          "periodo_inicio": {"type": "string", "example": "2026-01"},
+          "periodo_fin": {"type": "string", "example": "2026-03"}
+        }
+      },
+      "ResumenResponse": {
+        "type": "object",
+        "required": ["id", "periodo_inicio", "periodo_fin", "reportes_incluidos", "kpis_consolidados", "texto_narrativo", "modelo_llm_usado", "creado_en"],
+        "properties": {
+          "id": {"type": "integer"},
+          "periodo_inicio": {"type": "string", "example": "2026-01"},
+          "periodo_fin": {"type": "string", "example": "2026-03"},
+          "reportes_incluidos": {"type": "array", "items": {"type": "integer"}},
+          "kpis_consolidados": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "valor": {"type": "string", "example": "13460000.00"},
+                "unidad": {"type": "string", "example": "unidades"}
+              }
+            }
+          },
+          "texto_narrativo": {"type": "string", "example": "## Resumen General ..."},
+          "modelo_llm_usado": {"type": "string", "example": "gpt-4o-mini"},
+          "creado_en": {"type": "string", "format": "date-time"}
+        }
+      },
+      "KPICompact": {
+        "type": "object",
+        "required": ["nombre_kpi", "valor", "unidad", "periodo"],
+        "properties": {
+          "nombre_kpi": {"type": "string", "example": "total_Presupuesto"},
+          "valor": {"type": "number", "format": "float", "example": 4350000.0},
+          "unidad": {"type": "string", "example": "unidades"},
+          "periodo": {"type": "string", "example": "2026-01"}
+        }
+      },
+      "KPIResponse": {
+        "type": "object",
+        "required": ["id", "reporte_id", "nombre_kpi", "valor", "unidad", "periodo", "calculado_en"],
+        "properties": {
+          "id": {"type": "integer"},
+          "reporte_id": {"type": "integer"},
+          "nombre_kpi": {"type": "string", "example": "total_Presupuesto"},
+          "valor": {"type": "number", "format": "float", "example": 4350000.0},
+          "unidad": {"type": "string", "example": "unidades"},
+          "periodo": {"type": "string", "example": "2026-01"},
+          "calculado_en": {"type": "string", "format": "date-time"}
+        }
+      },
+      "KPIsResponse": {
+        "type": "object",
+        "required": ["kpis", "total"],
+        "properties": {
+          "kpis": {
+            "type": "array",
+            "items": {"$ref": "#/components/schemas/KPIResponse"}
+          },
+          "total": {"type": "integer", "example": 1}
+        }
+      },
+      "HealthResponse": {
+        "type": "object",
+        "required": ["status", "service", "database", "modelo", "stage"],
+        "properties": {
+          "status": {"type": "string", "example": "ok"},
+          "service": {"type": "string", "example": "resumen-automatizado-reportes"},
+          "database": {"type": "string", "example": "ok"},
+          "modelo": {"type": "string", "example": "resumen-plantilla"},
+          "stage": {"type": "string", "example": "latest"}
+        }
+      }
+    }
+  }
+}

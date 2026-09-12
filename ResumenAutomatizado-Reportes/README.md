@@ -1,0 +1,175 @@
+# ResumenAutomatizado-Reportes
+
+API para **extraer datos de reportes PDF** (texto y tablas), **calcular KPIs** y
+**generar resúmenes ejecutivos** con un modelo LLM. Construida con FastAPI en una
+arquitectura hexagonal: el dominio y los casos de uso están desacoplados de la
+infraestructura (BD, PDF, LLM).
+
+## Características
+
+- **Ingesta de PDFs** con deduplicación por hash SHA-256 (`POST /reportes`, `POST /reportes/lote`).
+- **Extracción** de texto nativo (PyMuPDF), OCR de respaldo (Tesseract) y detección de tablas (camelot).
+- **Cálculo de KPIs** por columna: totales, promedios y variaciones porcentuales.
+- **Resúmenes narrativos** por rango de periodos y **comparaciones** entre periodos mediante LLM (OpenAI), con modo mock sin API key.
+- **Registro de experimentos** en MLflow y métricas de calidad (`quality_scorer`).
+
+## Stack tecnológico
+
+| Capa | Tecnología |
+| --- | --- |
+| API | FastAPI, uvicorn, Pydantic v2 |
+| Dominio | Python, arquitectura hexagonal (puertos y adaptadores) |
+| Persistencia | SQLModel / SQLAlchemy, PostgreSQL 16 (o SQLite en local) |
+| Extracción | PyMuPDF, pdfplumber, pytesseract, camelot-py, Pillow |
+| ML / LLM | OpenAI API, scikit-learn, MLflow, pandas, NumPy |
+| Infraestructura | Docker Compose |
+
+## Estructura del proyecto
+
+```
+.
+├── app/
+│   ├── domain/               # entidades + puertos (hexagonal)
+│   ├── application/          # casos de uso (CargarReporte, GenerarResumen, ...)
+│   └── infrastructure/       # adaptadores: api, db, extraction, ml
+├── config/
+│   ├── 02-config-extraction.yaml
+│   └── prompts/              # prompts de resumen general y comparativo
+├── tests/                    # suite pytest
+├── training/                 # entrenamiento y validación con MLflow
+├── documentation/
+│   ├── 01-especificacion-dominio.md
+│   ├── 02-diccionario-datos.md
+│   ├── 03-guia-plantillas.md
+│   ├── api-documentacion.md
+│   ├── DEPLOY.md
+│   ├── reportes_ejemplo/     # PDFs de ejemplo + script generador
+│   └── ground_truth/         # ground truth de extracción y resúmenes
+├── notebooks/                # EDA, OCR, validación de KPIs y evaluación
+├── docker-compose.yml
+├── Dockerfile
+└── requirements.txt
+```
+
+## Inicio rápido
+
+### Docker (recomendado)
+
+```bash
+docker compose build
+docker compose up -d
+curl -s http://localhost:8000/health
+```
+
+### Local
+
+```bash
+python3.13 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+uvicorn app.main:app --reload --port 8000
+```
+
+### Cargar los reportes de ejemplo
+
+```bash
+# Genera PDFs + ground truth
+python documentation/scripts/generar_reportes_ejemplo.py
+
+# Carga los tres reportes del trimestre
+for f in documentation/reportes_ejemplo/*.pdf; do
+  curl -s -X POST http://localhost:8000/reportes -F "file=@$f"
+done
+
+# Resumen ejecutivo enero-marzo 2026
+curl -s -X POST http://localhost:8000/resumenes/generar \
+  -H "Content-Type: application/json" \
+  -d '{"periodo_inicio": "2026-01", "periodo_fin": "2026-03"}'
+```
+
+Docs interactivas: <http://localhost:8000/docs> · MLflow UI: <http://localhost:5000>
+
+## Arquitectura hexagonal
+
+```
+        ┌──────────────────────── App ────────────────────────┐
+        │                                                      │
+FasAPI ▶│  application/  ─tools→  domain/ports  ◀─implem─  infrastructure/
+        │  casos de uso            contratos                  │  adaptadores
+        │  CargarReporte           IReporteRepo               │  api/ (routers)
+        │  ProcesarLote            IExtractor                 │  db/ (sqlmodel)
+        │  GenerarResumen          IResumenGenerator          │  extraction/ (pdf)
+        │  CompararPeriodos        IPlantillaRepo             │  ml/ (llm, kpis)
+        └─────────────────────────────────────────────────────┘
+                       Postgres      PDF file      OpenAI / mock
+```
+
+El flujo de datos por reporte es:
+
+```
+PDF ─▶ CargarReporte ─▶ Extracción (texto, páginas, tablas, metadata)
+       ─▶ KPIs (totales / promedios / variaciones)
+       ─▶ GenerarResumen ─▶ narrativa Markdown ─▶ GET /resumenes
+```
+
+## API (resumen)
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `POST` | `/reportes` | Carga un PDF y extrae sus datos |
+| `POST` | `/reportes/lote` | Carga varios PDFs |
+| `GET` | `/reportes` | Lista reportes (`skip`, `limit`) |
+| `GET` | `/reportes/{id}` | Detalle de un reporte |
+| `GET` | `/reportes/{id}/extraccion` | Datos extraídos del reporte |
+| `POST` | `/resumenes/generar` | Genera resumen para un rango de periodos |
+| `GET` | `/resumenes` | Lista resúmenes |
+| `GET` | `/resumenes/{id}` | Detalle de un resumen |
+| `GET` | `/resumenes/{id}/comparar?periodo_anterior=` | Comparación entre periodos |
+| `GET` | `/kpis` | Lista KPIs (`periodo`, `nombre_kpi`) |
+| `GET` | `/kpis/tendencia?nombre=&periodos=` | Serie temporal de un KPI |
+| `GET` | `/health` | Estado del servicio y BD |
+
+Consulta la [documentación de la API](documentation/api-documentacion.md) para
+curl y payloads; el spec OpenAPI se sirve en `/openapi.json`.
+
+## Variables de entorno
+
+| Variable | Default | Descripción |
+| --- | --- | --- |
+| `DATABASE_URL` | `sqlite:///./resumen_reportes.db` | Cadena SQLAlchemy de BD |
+| `MLFLOW_TRACKING_URI` | `http://localhost:5000` | URI del servidor MLflow |
+| `OPENAI_API_KEY` | *(vacía)* | Llave OpenAI; vacía ⇒ mock determinista |
+| `OPENAI_MODEL` | `gpt-4o-mini` | Modelo LLM para resúmenes |
+| `OCR_ENGINE` | `tesseract` | Motor OCR de respaldo |
+| `MODELO_NOMBRE` | `resumen-plantilla` | Modelo registrado en MLflow |
+| `MODELO_STAGE` | `latest` | Stage del modelo |
+| `MAX_PDF_SIZE_MB` | `50` | Tamaño máximo del PDF |
+
+## Pruebas
+
+```bash
+pytest -q
+```
+
+La suite cubre routers, repositorios, extracción, matchers de plantillas,
+cálculo de KPIs, generación/comparación de resúmenes y el modo mock del LLM.
+`conftest.py` configura una BD SQLite temporal para las pruebas.
+
+## Documentación del dominio
+
+- [01 – Especificación de dominio](documentation/01-especificacion-dominio.md)
+- [02 – Diccionario de datos](documentation/02-diccionario-datos.md)
+- [03 – Guía de plantillas](documentation/03-guia-plantillas.md)
+- [API](documentation/api-documentacion.md)
+- [Despliegue](documentation/DEPLOY.md)
+
+## Cuadernos de análisis
+
+- `notebooks/eda_reportes.ipynb` – Análisis exploratorio de los PDFs extraídos.
+- `notebooks/ocr_analysis.ipynb` – Comparativa de motores OCR.
+- `notebooks/kpi_validation.ipynb` – Validación de KPIs contra ground truth.
+- `notebooks/resumen_evaluation.ipynb` – Evaluación de la calidad de resúmenes.
+
+## Licencia
+
+Uso interno. Sin garantía de ningún tipo — ver README de cada submódulo.
