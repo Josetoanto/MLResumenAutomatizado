@@ -6,16 +6,27 @@ from sqlmodel import Session
 
 from app.application.cargar_reporte import CargarReporte, RegistroDuplicadoError
 from app.application.procesar_lote import ProcesarLote
+from app.application.reprocesar_reporte import (
+    ReprocesarReporte,
+    ReporteNoEncontradoError,
+    PdfOrigenFaltanteError,
+)
+from app.config import settings
 from app.domain.entities import Extraccion
 from app.domain.ports import IReporteRepo, IExtraccionRepo
 from app.infrastructure.api.schemas import ReporteResponse, ExtraccionResponse
 from app.infrastructure.db.session import get_session
-from app.infrastructure.db.repos import ReporteRepo, ExtraccionRepo, KPIRepo
+from app.infrastructure.db.repos import (
+    ReporteRepo,
+    ExtraccionRepo,
+    KPIRepo,
+)
 from app.infrastructure.ml.kpi_calculator import calculate_kpis
 
 router = APIRouter(prefix="/reportes", tags=["reportes"])
 
 UPLOAD_DIR = Path("data/pdfs")
+CHUNK_SIZE = 1024 * 1024
 
 
 def _build_cargar_reporte(session: Session) -> CargarReporte:
@@ -26,32 +37,86 @@ def _build_cargar_reporte(session: Session) -> CargarReporte:
     )
 
 
+def _build_reprocesar(session: Session) -> ReprocesarReporte:
+    return ReprocesarReporte(
+        reporte_repo=ReporteRepo(session),
+        extraccion_repo=ExtraccionRepo(session),
+        kpi_repo=KPIRepo(session),
+        pdf_storage_dir=str(UPLOAD_DIR),
+    )
+
+
+def _es_pdf(filename: str | None) -> bool:
+    return bool(filename) and Path(filename).name.lower().endswith(".pdf")
+
+
+def _guardar_en_disco(file: UploadFile) -> str:
+    """Vuelca un UploadFile a un temporal validando límite de tamaño por chunks."""
+    tamano_max = settings.MAX_PDF_SIZE_MB * 1024 * 1024
+
+    content_length = file.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > tamano_max:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"PDF excede el tamaño máximo de {settings.MAX_PDF_SIZE_MB} MB",
+                )
+        except ValueError:
+            pass
+
+    tmp = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
+    total = 0
+    try:
+        while True:
+            chunk = file.file.read(CHUNK_SIZE)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > tamano_max:
+                tmp.close()
+                Path(tmp.name).unlink(missing_ok=True)
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"PDF excede el tamaño máximo de {settings.MAX_PDF_SIZE_MB} MB",
+                )
+            tmp.write(chunk)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        tmp.close()
+        Path(tmp.name).unlink(missing_ok=True)
+        raise HTTPException(status_code=400, detail=f"Error leyendo el archivo: {exc}")
+    tmp.flush()
+    tmp.close()
+    return tmp.name
+
+
+def _calcular_y_guardar_kpis(
+    session: Session, reporte_id: int, periodo: str
+) -> None:
+    extraccion = ExtraccionRepo(session).get_by_reporte_id(reporte_id)
+    if extraccion is None:
+        return
+    kpis = calculate_kpis(extraccion.datos_extraidos, reporte_id, periodo)
+    if kpis:
+        KPIRepo(session).save_bulk(kpis)
+
+
 @router.post("", status_code=201)
 def subir_reporte(
     file: UploadFile = File(...),
     session: Session = Depends(get_session),
 ) -> dict:
-    if not file.filename or not file.filename.lower().endswith(".pdf"):
+    if not _es_pdf(file.filename):
         raise HTTPException(status_code=400, detail="Se requiere un archivo PDF")
 
-    with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
-        contenido = file.file.read()
-        tmp.write(contenido)
-        tmp_path = tmp.name
-
+    tmp_path = _guardar_en_disco(file)
+    nombre = Path(file.filename).name
     try:
         cargar = _build_cargar_reporte(session)
-        reporte = cargar.execute(tmp_path, file.filename)
-
-        extraccion = ExtraccionRepo(session).get_by_reporte_id(reporte.id)
-        if extraccion is not None:
-            kpis = calculate_kpis(
-                extraccion.datos_extraidos,
-                reporte.id,
-                reporte.periodo,
-            )
-            if kpis:
-                KPIRepo(session).save_bulk(kpis)
+        reporte = cargar.execute(tmp_path, nombre)
+        _calcular_y_guardar_kpis(session, reporte.id, reporte.periodo)
     except RegistroDuplicadoError as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except ValueError as exc:
@@ -79,16 +144,16 @@ def subir_lote(
     procesador = ProcesarLote(cargar, ReporteRepo(session))
 
     rutas: list[str] = []
+    originales: dict[str, str] = {}
     for file in files:
-        if not file.filename or not file.filename.lower().endswith(".pdf"):
+        if not _es_pdf(file.filename):
             continue
-        tmp = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
-        tmp.write(file.file.read())
-        tmp.close()
-        rutas.append(tmp.name)
+        ruta = _guardar_en_disco(file)
+        rutas.append(ruta)
+        originales[ruta] = Path(file.filename).name
 
     try:
-        reportes = procesador.execute(rutas)
+        resultado = procesador.execute(rutas, nombres_originales=originales)
     except Exception as exc:
         session.rollback()
         raise HTTPException(status_code=500, detail=f"Error en el lote: {exc}")
@@ -96,7 +161,42 @@ def subir_lote(
         for ruta in rutas:
             Path(ruta).unlink(missing_ok=True)
 
-    return {"procesados": len(reportes), "reportes": [r.id for r in reportes]}
+    for reporte in resultado.reportes:
+        _calcular_y_guardar_kpis(session, reporte.id, reporte.periodo)
+
+    return {
+        "procesados": resultado.procesados,
+        "reportes": [r.id for r in resultado.reportes],
+        "errores": resultado.errores,
+    }
+
+
+@router.post("/{reporte_id}/reprocesar", status_code=200)
+def reprocesar_reporte(
+    reporte_id: int,
+    session: Session = Depends(get_session),
+) -> dict:
+    try:
+        reprocesar = _build_reprocesar(session)
+        reporte = reprocesar.execute(reporte_id)
+    except ReporteNoEncontradoError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except PdfOrigenFaltanteError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        session.rollback()
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        session.rollback()
+        raise HTTPException(status_code=500, detail=f"Error reprocesando: {exc}")
+
+    extraccion_repo = ExtraccionRepo(session)
+    extraccion = extraccion_repo.get_by_reporte_id(reporte.id)
+    return {
+        "reporte_id": reporte.id,
+        "estado_procesamiento": reporte.estado_procesamiento,
+        "confianza_ocr": extraccion.confianza_ocr if extraccion else None,
+    }
 
 
 @router.get("", response_model=list[ReporteResponse])

@@ -12,6 +12,7 @@
 | `GET` | `/health` | Estado del servicio y de la base de datos |
 | `POST` | `/reportes` | Carga un reporte PDF y extrae sus datos |
 | `POST` | `/reportes/lote` | Carga varios PDFs en lote |
+| `POST` | `/reportes/{reporte_id}/reprocesar` | Re-ejecuta la extracción de un reporte almacenado |
 | `GET` | `/reportes` | Lista los reportes registrados |
 | `GET` | `/reportes/{reporte_id}` | Obtiene un reporte por ID |
 | `GET` | `/reportes/{reporte_id}/extraccion` | Obtiene la extracción de un reporte |
@@ -85,9 +86,37 @@ Ejemplo de `409`:
 
 ---
 
-## 3. `POST /reportes/lote`
+## 3. `POST /reportes/{reporte_id}/reprocesar`
 
-Procesa múltiples PDFs. Los duplicados se omiten; los errores individuales no rompen el lote.
+Re-ejecuta la extracción sobre el PDF almacenado del reporte y reemplaza la
+extracción y los KPIs vigentes. Es la vía de recuperación cuando un reporte
+quedó en estado `error` o cuando se quiere evaluar el pipeline actual sin
+volver a subir el archivo.
+
+```bash
+curl -s -X POST http://localhost:8000/reportes/1/reprocesar \
+  | python3 -m json.tool
+```
+
+```json
+{
+  "reporte_id": 1,
+  "estado_procesamiento": "completado",
+  "confianza_ocr": 0.9
+}
+```
+
+| Código | Caso |
+| --- | --- |
+| `404` | Reporte inexistente o PDF almacenado eliminado |
+| `500` | Error durante la extracción |
+
+---
+
+## 4. `POST /reportes/lote`
+
+Procesa múltiples PDFs. Los duplicados se omiten; los errores individuales no
+rompen el lote y se reportan por archivo en la respuesta.
 
 ```bash
 curl -s -X POST http://localhost:8000/reportes/lote \
@@ -100,13 +129,19 @@ curl -s -X POST http://localhost:8000/reportes/lote \
 ```json
 {
   "procesados": 2,
-  "reportes": [2, 3]
+  "reportes": [2, 3],
+  "errores": [
+    {
+      "archivo": "reporte_corrupto.pdf",
+      "error": "PDF inválido o corrupto: no se pudo leer el documento"
+    }
+  ]
 }
 ```
 
 ---
 
-## 4. `GET /reportes`
+## 5. `GET /reportes`
 
 Lista los reportes con paginación `skip`/`limit` (defaults `0`/`100`).
 
@@ -131,7 +166,7 @@ curl -s "http://localhost:8000/reportes?skip=0&limit=10" | python3 -m json.tool
 
 ---
 
-## 5. `GET /reportes/{reporte_id}`
+## 6. `GET /reportes/{reporte_id}`
 
 ```bash
 curl -s http://localhost:8000/reportes/1 | python3 -m json.tool
@@ -156,7 +191,7 @@ curl -s http://localhost:8000/reportes/1 | python3 -m json.tool
 
 ---
 
-## 6. `GET /reportes/{reporte_id}/extraccion`
+## 7. `GET /reportes/{reporte_id}/extraccion`
 
 Devuelve la extracción completa (texto, páginas, tablas, confianza, tiempo).
 
@@ -180,9 +215,12 @@ curl -s http://localhost:8000/reportes/1/extraccion | python3 -m json.tool
     "num_paginas": 1,
     "texto_completo": "Reporte de Ingresos Municipales - Enero 2026 - Municipio Centro\\n...",
     "paginas": [
-      {"page": 1, "text": "...", "num_words": 53}
+      {"page": 1, "text": "...", "num_words": 53, "metodo": "nativo"}
     ],
     "metodo": "nativo",
+    "paginas_ocr": 0,
+    "paginas_nativas": 1,
+    "num_paginas_documento": 1,
     "tablas": [
       {
         "data": [
@@ -191,7 +229,8 @@ curl -s http://localhost:8000/reportes/1/extraccion | python3 -m json.tool
           ["Salud", "980,000", "940,000", "96%"]
         ],
         "page": 1,
-        "accuracy": 99.5
+        "accuracy": 99.5,
+        "origen": "camelot_lattice"
       }
     ],
     "num_tablas": 1,
@@ -202,11 +241,17 @@ curl -s http://localhost:8000/reportes/1/extraccion | python3 -m json.tool
 }
 ```
 
-> Nota: la clave `tablas` solo aparece si `camelot-py` está instalado (`detect_tables_available()`). Sin camelot, la extracción conserva el texto nativo y omite las tablas — el sistema sigue funcionando pero no genera KPIs de tablas.
+> **Extracción híbrida:** el extactor aplica OCR página por página solo donde el
+> texto nativo es pobre (`metodo` puede ser `nativo`, `ocr` o `mixto`). La
+> detección de tablas usa el motor configurado (camelot `lattice` → `stream`)
+> con **pdfplumber como respaldo** cuando camelot no está instalado o falla, por
+> lo que las tablas se extraen incluso sin Ghostscript. Los fallos de OCR o
+> tablas se marcan con las claves `ocr_error` / `tabla_error` y se registran en
+> logs, en lugar de tragarse en silencio.
 
 ---
 
-## 7. `POST /resumenes/generar`
+## 8. `POST /resumenes/generar`
 
 Genera un resumen narrativo consolidando reportes y KPIs en `[periodo_inicio, periodo_fin]`.
 
@@ -241,7 +286,7 @@ curl -s -X POST http://localhost:8000/resumenes/generar \
 
 ---
 
-## 8. `GET /resumenes`
+## 9. `GET /resumenes`
 
 ```bash
 curl -s "http://localhost:8000/resumenes?limit=5" | python3 -m json.tool
@@ -251,7 +296,7 @@ Devuelve una lista de `ResumenResponse` (misma estructura que el `201` anterior)
 
 ---
 
-## 9. `GET /resumenes/{resumen_id}`
+## 10. `GET /resumenes/{resumen_id}`
 
 ```bash
 curl -s http://localhost:8000/resumenes/1 | python3 -m json.tool
@@ -263,7 +308,7 @@ curl -s http://localhost:8000/resumenes/1 | python3 -m json.tool
 
 ---
 
-## 10. `GET /resumenes/{resumen_id}/comparar`
+## 11. `GET /resumenes/{resumen_id}/comparar`
 
 Compara el periodo actual del resumen contra el `periodo_anterior` dado.
 
@@ -296,7 +341,7 @@ curl -s "http://localhost:8000/resumenes/1/comparar?periodo_anterior=2025-12" \
 
 ---
 
-## 11. `GET /kpis`
+## 12. `GET /kpis`
 
 Filtros opcionales: `periodo` y `nombre_kpi`.
 
@@ -324,7 +369,7 @@ curl -s "http://localhost:8000/kpis?periodo=2026-01&nombre_kpi=total_Presupuesto
 
 ---
 
-## 12. `GET /kpis/tendencia`
+## 13. `GET /kpis/tendencia`
 
 Serie temporal de un KPI en los últimos `periodos` (default `3`).
 
@@ -353,7 +398,7 @@ curl -s "http://localhost:8000/kpis/tendencia?nombre=total_Ejecutado&periodos=3"
 
 ---
 
-## 13. `GET /`
+## 14. `GET /`
 
 ```bash
 curl -s http://localhost:8000/

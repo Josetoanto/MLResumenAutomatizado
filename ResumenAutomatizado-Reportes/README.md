@@ -7,8 +7,9 @@ infraestructura (BD, PDF, LLM).
 
 ## Características
 
-- **Ingesta de PDFs** con deduplicación por hash SHA-256 (`POST /reportes`, `POST /reportes/lote`).
-- **Extracción** de texto nativo (PyMuPDF), OCR de respaldo (Tesseract) y detección de tablas (camelot).
+- **Ingesta de PDFs** con deduplicación por hash SHA-256 (`POST /reportes`, `POST /reportes/lote`, `POST /reportes/{id}/reprocesar`).
+- **Extracción híbrida por página**: texto nativo (PyMuPDF) con OCR de respaldo (Tesseract) solo donde falta, preprocesado configurable y lenguajes `spa+eng`.
+- **Detección de tablas en cascada**: camelot (lattice → stream) con pdfplumber como respaldo automático.
 - **Cálculo de KPIs** por columna: totales, promedios y variaciones porcentuales.
 - **Resúmenes narrativos** por rango de periodos y **comparaciones** entre periodos mediante LLM (OpenAI), con modo mock sin API key.
 - **Registro de experimentos** en MLflow y métricas de calidad (`quality_scorer`).
@@ -118,6 +119,7 @@ PDF ─▶ CargarReporte ─▶ Extracción (texto, páginas, tablas, metadata)
 | --- | --- | --- |
 | `POST` | `/reportes` | Carga un PDF y extrae sus datos |
 | `POST` | `/reportes/lote` | Carga varios PDFs |
+| `POST` | `/reportes/{id}/reprocesar` | Re-ejecuta la extracción de un reporte guardado |
 | `GET` | `/reportes` | Lista reportes (`skip`, `limit`) |
 | `GET` | `/reportes/{id}` | Detalle de un reporte |
 | `GET` | `/reportes/{id}/extraccion` | Datos extraídos del reporte |
@@ -144,6 +146,11 @@ curl y payloads; el spec OpenAPI se sirve en `/openapi.json`.
 | `MODELO_NOMBRE` | `resumen-plantilla` | Modelo registrado en MLflow |
 | `MODELO_STAGE` | `latest` | Stage del modelo |
 | `MAX_PDF_SIZE_MB` | `50` | Tamaño máximo del PDF |
+| `EXTRACTION_CONFIG_PATH` | *(vacía)* | Ruta al YAML de extracción (default `config/02-config-extraction.yaml`) |
+
+La configuración de extracción (OCR, preprocesado, detección de tablas y
+`max_pages`) se lee de `config/02-config-extraction.yaml`, con los mismos
+valores por defecto que usa `training/train.py`.
 
 ## Pruebas
 

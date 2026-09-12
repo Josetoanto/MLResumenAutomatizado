@@ -1,7 +1,9 @@
 import pytest
+from pathlib import Path
 from sqlmodel import select
 
 from app.infrastructure.db.models import Extraccion, Reporte
+from app.infrastructure.api.routers.reportes import UPLOAD_DIR
 
 pytestmark = [pytest.mark.api, pytest.mark.db]
 
@@ -106,3 +108,87 @@ def test_upload_deduplicates_by_hash(client, test_session, pdf_bytes):
 
     reportes = test_session.exec(select(Reporte)).all()
     assert len(reportes) == 1
+
+
+def test_reprocesar_reporte_actualiza_extraccion(
+    client, test_session, pdf_bytes, monkeypatch
+):
+    files = {"file": ("reporte_febrero_2025.pdf", pdf_bytes, "application/pdf")}
+    creado = client.post("/reportes", files=files)
+    assert creado.status_code == 201
+    reporte_id = creado.json()["reporte_id"]
+
+    reporte = test_session.get(Reporte, reporte_id)
+    pdf_guardado = UPLOAD_DIR / f"{reporte.hash_archivo}.pdf"
+
+    try:
+        resp = client.post(f"/reportes/{reporte_id}/reprocesar")
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["estado_procesamiento"] == "completado"
+        assert body["confianza_ocr"] is not None
+
+        extracciones = test_session.exec(
+            select(Extraccion).where(Extraccion.reporte_id == reporte_id)
+        ).all()
+        assert len(extracciones) == 1
+        assert "metodo" in extracciones[0].datos_extraidos
+        assert pdf_guardado.exists()
+    finally:
+        pdf_guardado.unlink(missing_ok=True)
+
+
+def test_reprocesar_reporte_inexistente_404(client):
+    resp = client.post("/reportes/9999/reprocesar")
+    assert resp.status_code == 404
+
+
+def test_reprocesar_sin_pdf_almacenado_404(client, test_session, mock_reporte_data):
+    from app.infrastructure.db.models import Reporte
+
+    reporte = Reporte(**mock_reporte_data)
+    test_session.add(reporte)
+    test_session.commit()
+    test_session.refresh(reporte)
+
+    resp = client.post(f"/reportes/{reporte.id}/reprocesar")
+    assert resp.status_code == 404
+
+
+def test_subir_lote_reporta_errores_por_archivo(client, pdf_bytes):
+    resp = client.post(
+        "/reportes/lote",
+        files=[
+            ("files", ("ok.pdf", pdf_bytes, "application/pdf")),
+            ("files", ("roto.pdf", b"esto no es un pdf", "application/pdf")),
+        ],
+    )
+    assert resp.status_code == 201
+    body = resp.json()
+    assert body["procesados"] == 1
+    assert len(body["reportes"]) == 1
+    assert len(body["errores"]) == 1
+    assert body["errores"][0]["archivo"] == "roto.pdf"
+    assert "error" in body["errores"][0]
+
+
+def test_subir_reporte_excede_tamano_400(client, pdf_bytes, monkeypatch):
+    from app.infrastructure.api.routers.reportes import settings
+
+    monkeypatch.setattr(settings, "MAX_PDF_SIZE_MB", 0)
+
+    resp = client.post(
+        "/reportes",
+        files={"file": ("grande.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert resp.status_code == 400
+    assert "tamaño máximo" in resp.json()["detail"]
+
+
+def test_subir_reporte_ruta_trayecto_se_sanitiza(client, test_session, pdf_bytes):
+    resp = client.post(
+        "/reportes",
+        files={"file": ("../fuera/ruta.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert resp.status_code == 201
+    assert resp.json()["nombre_archivo"] == "ruta.pdf"

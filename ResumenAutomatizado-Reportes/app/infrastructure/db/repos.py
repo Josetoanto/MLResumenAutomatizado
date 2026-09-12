@@ -130,6 +130,16 @@ class ExtraccionRepo(IExtraccionRepo):
         ).first()
         return self._to_entity(model) if model else None
 
+    def delete_by_reporte_id(self, reporte_id: int) -> None:
+        models = self._session.exec(
+            select(ExtraccionModel).where(
+                ExtraccionModel.reporte_id == reporte_id
+            )
+        ).all()
+        for model in models:
+            self._session.delete(model)
+        self._session.commit()
+
     @staticmethod
     def _to_entity(model: ExtraccionModel) -> ExtraccionDominio:
         return ExtraccionDominio(
@@ -188,6 +198,14 @@ class KPIRepo(IKPIRepo):
             .limit(periods)
         ).all()
         return [self._to_entity(m) for m in reversed(models)]
+
+    def delete_by_reporte_id(self, reporte_id: int) -> None:
+        models = self._session.exec(
+            select(KPIModel).where(KPIModel.reporte_id == reporte_id)
+        ).all()
+        for model in models:
+            self._session.delete(model)
+        self._session.commit()
 
     @staticmethod
     def _to_entity(model: KPIModel) -> KPIDominio:

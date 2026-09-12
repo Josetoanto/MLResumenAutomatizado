@@ -29,6 +29,9 @@ class IExtraccionRepo(ABC):
     @abstractmethod
     def get_by_reporte_id(self, reporte_id: int) -> Extraccion | None: ...
 
+    @abstractmethod
+    def delete_by_reporte_id(self, reporte_id: int) -> None: ...
+
 
 class IKPIRepo(ABC):
     @abstractmethod
@@ -42,6 +45,9 @@ class IKPIRepo(ABC):
 
     @abstractmethod
     def get_tendencia(self, nombre_kpi: str, periods: int = 3) -> list[KPI]: ...
+
+    @abstractmethod
+    def delete_by_reporte_id(self, reporte_id: int) -> None: ...
 
 
 class IResumenRepo(ABC):
@@ -68,10 +74,12 @@ class IPlantillaRepo(ABC):
 
 class IExtractor(ABC):
     @abstractmethod
-    def extract(self, pdf_path: str) -> dict: ...
+    def extract(self, pdf_path: str, parsed_pdf: object | None = None) -> dict: ...
 
     @abstractmethod
-    def extract_with_confidence(self, pdf_path: str) -> tuple[dict, float]: ...
+    def extract_with_confidence(
+        self, pdf_path: str, parsed_pdf: object | None = None
+    ) -> tuple[dict, float]: ...
 
 
 class IResumenGenerator(ABC):

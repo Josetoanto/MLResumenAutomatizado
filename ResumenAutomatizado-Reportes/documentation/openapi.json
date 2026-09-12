@@ -163,6 +163,35 @@
         }
       }
     },
+    "/reportes/{reporte_id}/reprocesar": {
+      "post": {
+        "tags": ["reportes"],
+        "summary": "Re-ejecuta la extracción de un reporte almacenado",
+        "operationId": "reprocesar_reporte",
+        "parameters": [
+          {"name": "reporte_id", "in": "path", "required": true, "schema": {"type": "integer"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Extracción re-generada y KPIs recalculados",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reporte_id": {"type": "integer", "example": 1},
+                    "estado_procesamiento": {"type": "string", "example": "completado"},
+                    "confianza_ocr": {"type": "number", "example": 0.9}
+                  }
+                }
+              }
+            }
+          },
+          "404": {"description": "Reporte inexistente o PDF almacenado eliminado"},
+          "500": {"description": "Error durante la extracción"}
+        }
+      }
+    },
     "/reportes/{reporte_id}": {
       "get": {
         "tags": ["reportes"],
