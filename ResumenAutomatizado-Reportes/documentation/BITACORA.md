@@ -2,3 +2,4 @@
 
 - 2026-09-13: Se crea la bitacora para registrar avances del proyecto.
 - 2026-09-13: Arquitectura hexagonal: dominio, casos de uso e infraestructura.
+- 2026-09-13: cargar_reporte recibe el PDF, lo guarda y dispara la extraccion.
