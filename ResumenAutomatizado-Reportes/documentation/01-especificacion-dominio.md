@@ -20,6 +20,10 @@ La arquitectura sigue un **estilo hexagonal (puertos y adaptadores)**: el núcle
 | **Resumen** | Narrativa ejecutiva en lenguaje natural generada a partir de KPIs y datos extraídos. |
 | **Periodo** | Identificador mensual en formato `YYYY-MM` que clasifica un reporte. |
 | **Hash de archivo** | Huella SHA-256 del PDF usada para detectar cargas duplicadas. |
+| **Documento maestro** | Informe de referencia de años anteriores (PDF o texto) usado como "maestro" en la evaluación de informes de área. |
+| **Propuesta IA** | Versión preliminar generada por la IA (mejora de informe o consolidación institucional) que requiere aprobación humana. |
+| **Evaluación maestro–estudiante** | Comparación de un informe de área ("estudiante") contra el documento maestro para detectar cumplimiento de estructura, calidad de redacción y párrafos inconsistentes. |
+| **Estado de aprobación** | Etapa humana de un reporte o propuesta: `borrador`, `en_revision`, `aprobado` o `rechazado`. |
 
 ## 3. Entidades
 
@@ -34,6 +38,7 @@ La arquitectura sigue un **estilo hexagonal (puertos y adaptadores)**: el núcle
 | `municipio_area` | str | Primer token del texto extraído (p. ej. `Centro`), usado como índice de municipio. |
 | `hash_archivo` | str | SHA-256 del contenido del PDF. |
 | `estado_procesamiento` | str | `pendiente`, `procesando`, `completado` o `error: <detalle>`. |
+| `estado_aprobacion` | str | Aprobación humana: `borrador`, `en_revision`, `aprobado` o `rechazado`. Default `borrador`. |
 | `creado_en` | datetime | Marca de tiempo de creación del registro. |
 
 ### 3.2 Plantilla
@@ -97,6 +102,54 @@ La estructura interna de `datos_extraidos` generada por el `ExtractorRegular` es
 | `modelo_llm_usado` | str | Identificador del modelo (p. ej. `gpt-4o-mini`). |
 | `creado_en` | datetime | Marca de tiempo de generación. |
 
+### 3.6 DocumentoMaestro
+
+| Campo | Tipo | Descripción |
+| --- | --- | --- |
+| `id` | int | Identificador único. |
+| `nombre` | str | Nombre identificador (p. ej. `maestro-2024`). |
+| `tipo_informe` | str | Tipo de informe maestro: `institucional`, `anual`, etc. |
+| `periodo_origen` | str | Periodo del que proviene el maestro (p. ej. `2024`). |
+| `contenido_texto` | str | Texto completo del documento maestro. |
+| `secciones_esperadas` | list[str] | Secciones que todo informe de área debe contener. |
+| `activo` | bool | Indica si el maestro es el vigente (default `true`). |
+| `creado_en` | datetime | Marca de tiempo de registro. |
+
+### 3.7 PropuestaIA
+
+| Campo | Tipo | Descripción |
+| --- | --- | --- |
+| `id` | int | Identificador único. |
+| `reporte_id` | int \| None | Reporte de área asociado (solo `mejora_informe`). |
+| `tipo` | str | `mejora_informe` o `consolidacion_institucional`. |
+| `periodo_inicio` / `periodo_fin` | str \| None | Rango cubierto (solo consolidación). |
+| `reportes_incluidos` | list[int] | IDs de los reportes aprobados agrupados (solo consolidación). |
+| `texto_original` | str | Texto de origen (informe del área). |
+| `texto_propuesto` | str | Borrador preliminar generado por la IA. |
+| `cambios` | list[dict] | Cambios propuestos (estructura/redacción) en `mejora_informe`. |
+| `estado` | str | `propuesta`, `en_revision`, `aprobado` o `rechazado`. |
+| `texto_editado_humano` | str \| None | Texto final editado/revisado por el equipo planificador. |
+| `motivo_rechazo` | str \| None | Razón del rechazo humano. |
+| `usuario_revisor` | str \| None | Persona que aprobó/rechazó. |
+| `modelo_llm_usado` | str | Modelo que generó el borrador. |
+| `creado_en` / `aprobado_en` | datetime | Marcas de tiempo. |
+
+### 3.8 EvaluacionInforme
+
+| Campo | Tipo | Descripción |
+| --- | --- | --- |
+| `id` | int | Identificador único. |
+| `reporte_id` | int | Informe de área evaluado ("estudiante"). |
+| `documento_maestro_id` | int | Documento maestro de referencia. |
+| `puntaje_estructura` / `puntaje_redaccion` / `puntaje_coherencia` | float | Métricas 0-100. |
+| `puntaje_global` | float | `0.5·estructura + 0.3·redacción + 0.2·coherencia`. |
+| `secciones_esperadas` / `presentes` / `omitidas` / `extra` | list[str] | Cumplimiento de estructura. |
+| `parrafos_inconsistentes` | list[dict] | `{parrafo, razon}` detectados. |
+| `veredicto` | str | `aprobar` (≥80), `corregir` (≥50) o `rechazar` (<50). |
+| `resumen_analisis` | str | Comentario breve del evaluador. |
+| `modelo_llm_usado` | str | Modelo evaluador. |
+| `creado_en` | datetime | Marca de tiempo. |
+
 ## 4. Casos de uso
 
 ### 4.1 CU-01: Registrar un reporte (CargarReporte)
@@ -138,6 +191,33 @@ La estructura interna de `datos_extraidos` generada por el `ExtractorRegular` es
 - Añade `num_palabras_texto` a partir del texto completo.
 - Los porcentajes se manejan en unidades `%` y se **agregan por promedio** (nunca por suma).
 
+### 4.6 CU-06: Generar propuesta de mejora (MejorarInforme)
+
+1. `POST /ia/mejorar` con el ID de un reporte de área procesado.
+2. El sistema valida que el reporte exista y esté `completado`, y que tenga `texto_completo` extraído.
+3. `AssistenteInformesLLM.mejorar_informe` propone una versión con mejor estructura y redacción conservando las cifras.
+4. Se persiste una `PropuestaIA` en estado `propuesta`. **La IA nunca modifica el reporte original.**
+
+### 4.7 CU-07: Evaluar un informe contra el maestro (EvaluarInformeMaestro)
+
+1. `POST /ia/evaluar` con `reporte_id` y `documento_maestro_id`.
+2. Se evalúa el texto del área contra el maestro y las `secciones_esperadas`.
+3. El resultado es una `EvaluacionInforme` (puntajes 0-100, secciones, párrafos inconsistentes, veredicto).
+4. El veredicto `aprobar` no equivale a la aprobación final: el equipo planificador decide con `GestionarPropuesta`/`CambiarEstadoAprobacion`.
+
+### 4.8 CU-08: Consolidar informes institucionales (ConsolidarInstitucional)
+
+1. `POST /ia/consolidar` con `periodo_inicio`, `periodo_fin` y `tipo` (`cuatrimestral`|`anual`).
+2. **Regla de negocio:** solo se consolidan reportes con `estado_aprobacion == aprobado` y `estado_procesamiento == completado`. Si no hay ninguno, la petición falla con **400**.
+3. Se agrupan sus textos y KPIs, y la IA genera la propuesta de informe institucional.
+4. El resultado es una `PropuestaIA` de tipo `consolidacion_institucional` en estado `propuesta`.
+
+### 4.9 CU-09: Aprobar/rechazar propuestas y estados de aprobación (GestionarPropuesta · CambiarEstadoAprobacion)
+
+1. `POST /ia/propuestas/{id}/aprobar` (con `texto_editado` opcional y `usuario_revisor`): la propuesta pasa a `aprobado` y, si está ligada a un reporte, ese reporte pasa a `aprobado`.
+2. `POST /ia/propuestas/{id}/rechazar` con `motivo`: la propuesta pasa a `rechazado` y su reporte asociado a `rechazado`.
+3. `POST /reportes/{id}/aprobacion` permite al equipo planificador fijar manualmente cualquier estado válido de un reporte.
+
 ## 5. Reglas de negocio
 
 1. **R1 – Deduplicación:** dos PDFs con el mismo contenido SHA-256 son el mismo reporte; la segunda carga se rechaza con 409.
@@ -150,6 +230,10 @@ La estructura interna de `datos_extraidos` generada por el `ExtractorRegular` es
 8. **R8 – Mínimos de tabla:** una tabla se considera válida si tiene al menos 2 filas y 2 columnas (`MIN_ROWS`, `MIN_COLS`).
 9. **R9 – Municipio:** `municipio_area` se toma del primer token del texto extraído; si no hay texto, `desconocido`.
 10. **R10 – Modo mock:** sin `OPENAI_API_KEY` el generador devuelve una respuesta determinista marcada como mock, permitiendo desarrollo y pruebas.
+11. **R11 – Control humano de la IA:** la IA solo genera propuestas preliminares (`propuesta`); la aprobación final (`aprobado`) la realiza una persona. Aprobar/rechazar una propuesta literalmente ligada a un reporte actualiza el `estado_aprobacion` del reporte.
+12. **R12 – Consolidación condicional:** la consolidación institucional solo incluye reportes aprobados por humanos.
+13. **R13 – Umbrales de veredicto:** `aprobar` ≥ 80, `corregir` ≥ 50, `rechazar` < 50 sobre `puntaje_global`.
+14. **R14 – Estados de aprobación válidos:** `borrador`, `en_revision`, `aprobado` y `rechazado`; cualquier otro valor se rechaza con 400.
 
 ## 6. Arquitectura hexagonal
 
@@ -168,10 +252,11 @@ La estructura interna de `datos_extraidos` generada por el `ExtractorRegular` es
 │  │              │    │  generar_resumen.py │    │             repos      │ │
 │  │              │    │  comparar_periodos.py│   │  extraction/ extractor │ │
 │  │              │    │  buckets.py         │    │             pdf_parser │ │
-│  │              │    │                     │    │             tabla_det. │ │
-│  │              │    │                     │    │             ocr        │ │
+│  │              │    │  informes_ia.py     │    │             tabla_det. │ │
+│  │              │    │  reprocesar_reporte │    │             ocr        │ │
 │  │              │    │                     │    │  ml/         kpi_calc. │ │
 │  │              │    │                     │    │             resumen_llm│ │
+│  │              │    │                     │    │             assistente_llm │ │
 │  │              │    │                     │    │             calidad    │ │
 │  └──────────────┘    └─────────────────────┘    └────────────────────────┘ │
 └────────────────────────────────────────────────────────────────────────────┘
@@ -180,13 +265,17 @@ La estructura interna de `datos_extraidos` generada por el `ExtractorRegular` es
 ### 6.2 Flujo de dependencia
 
 ```
-   Entidades  (Reporte, Plantilla, Extraccion, KPI, Resumen)
+   Entidades  (Reporte, Plantilla, Extraccion, KPI, Resumen, DocumentoMaestro,
+               PropuestaIA, EvaluacionInforme)
         ▲
         │
-   Puertos / Contratos   (IReporteRepo, IExtractor, IResumenGenerator, ...)
+   Puertos / Contratos   (IReporteRepo, IExtractor, IResumenGenerator,
+                          IDocumentoMaestroRepo, IPropuestaRepo, IEvaluacionRepo,
+                          IAssistenteInformes, ...)
         ▲
         │ implementan
-   Casos de uso          (CargarReporte, ProcesarLote, GenerarResumen, ...)
+   Casos de uso          (CargarReporte, ProcesarLote, GenerarResumen, MejorarInforme,
+                          EvaluarInformeMaestro, ConsolidarInstitucional, ...)
         ▲
         │ invocan
    Adaptadores           (FastAPI, SQLModel/SQLAlchemy, PyMuPDF, camelot, OpenAI/httpx)
@@ -202,6 +291,10 @@ IResumenRepo      save · get_by_id · list_all
 IPlantillaRepo    save · get_by_nombre · list_all
 IExtractor        extract · extract_with_confidence
 IResumenGenerator generate · compare
+IDocumentoMaestroRepo save · get_by_id · get_activo · list_all
+IPropuestaRepo    save · get_by_id · list_by_reporte · list_all
+IEvaluacionRepo   save · get_by_id · list_by_reporte · list_all
+IAssistenteInformes mejorar_informe · evaluar_contra_maestro · consolidar_institucional
 ```
 
 ### 6.4 Cómo se adapta cada capa externa
@@ -210,8 +303,9 @@ IResumenGenerator generate · compare
 | --- | --- | --- |
 | PDF | `ExtractorRegular` (PyMuPDF + camelot + tesseract) | `IExtractor` |
 | LLM | `ResumenLLM` (httpx/OpenAI) | `IResumenGenerator` |
-| BD | `ReporteRepo`, `ExtraccionRepo`, `KPIRepo`, `ResumenRepo` | repositorios del dominio |
-| HTTP | routers de FastAPI (`health`, `reportes`, `resumenes`, `kpis`) | — (exposición) |
+| IA POA | `AssistenteInformesLLM` (httpx/OpenAI, mock determinista) | `IAssistenteInformes` |
+| BD | `ReporteRepo`, `ExtraccionRepo`, `KPIRepo`, `ResumenRepo`, `DocumentoMaestroRepo`, `PropuestaRepo`, `EvaluacionRepo` | repositorios del dominio |
+| HTTP | routers de FastAPI (`health`, `reportes`, `resumenes`, `kpis`, `informes_ia`) | — (exposición) |
 
 ## 7. Estructura de la base de datos
 
@@ -226,6 +320,7 @@ IResumenGenerator generate · compare
 │ municipio_area            │    │ ejemplo_pdf                │
 │ hash_archivo (idx)        │    │ version                    │
 │ estado_procesamiento      │    └────────────────────────────┘
+│ estado_aprobacion         │
 │ creado_en                 │
 └────────────────────────────┘
               │ 1
@@ -255,11 +350,44 @@ IResumenGenerator generate · compare
 │ modelo_llm_usado          │
 │ creado_en                 │
 └────────────────────────────┘
+
+┌────────────────────────────┐    ┌────────────────────────────┐
+│      documento_maestros    │    │      propuestas_ia         │
+├────────────────────────────┤    ├────────────────────────────┤
+│ id PK                     │    │ id PK                     │
+│ nombre (idx)              │    │ reporte_id (idx) NULL      │
+│ tipo_informe              │    │ tipo (idx)                │
+│ periodo_origen            │    │ periodo_inicio / _fin      │
+│ contenido_texto           │    │ reportes_incluidos (JSON)  │
+│ secciones_esperadas (JSON)│    │ texto_original            │
+│ activo                    │    │ texto_propuesto           │
+│ creado_en                 │    │ cambios (JSON)            │
+└────────────────────────────┘    │ estado                   │
+                                  │ texto_editado_humano     │
+                                  │ motivo_rechazo           │
+┌────────────────────────────┐    │ usuario_revisor          │
+│     evaluaciones_informes  │    │ modelo_llm_usado         │
+├────────────────────────────┤    │ creado_en / aprobado_en  │
+│ id PK                     │    └────────────────────────────┘
+│ reporte_id (idx)          │
+│ documento_maestro_id      │
+│ puntaje_estructura        │
+│ puntaje_redaccion         │
+│ puntaje_coherencia        │
+│ puntaje_global            │
+│ secciones_* (JSON)        │
+│ parrafos_inconsistentes   │
+│ veredicto                 │
+│ resumen_analisis          │
+│ modelo_llm_usado          │
+│ creado_en                 │
+└────────────────────────────┘
 ```
 
 ## 8. Referencias
 
 - Código de dominio: `app/domain/entities.py`, `app/domain/ports.py`
-- Casos de uso: `app/application/*.py`
-- Adaptadores: `app/infrastructure/**`
+- Casos de uso: `app/application/*.py` (incluye `informes_ia.py`)
+- Adaptadores: `app/infrastructure/**` (incluye `ml/assistente_llm.py`, `api/routers/informes_ia.py`)
 - Configuración del dominio: `app/config.py`, `config/02-config-extraction.yaml`
+- Prompts de IA POA: `config/prompts/mejorar_informe.txt`, `evaluar_maestro_estudiante.txt`, `consolidar_institucional.txt`

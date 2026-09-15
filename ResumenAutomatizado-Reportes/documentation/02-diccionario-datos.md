@@ -23,6 +23,7 @@ Tabla: `reportes`.
 | `municipio_area` | str | no | primer token del texto | Municipio o área del reporte | `Centro` |
 | `hash_archivo` | str | no | SHA-256 (64 hex), indexado, único por contenido | Huella de deduplicación | `a3f5d2...` |
 | `estado_procesamiento` | str | no | enum informal: `pendiente` / `procesando` / `completado` / `error: <msg>` | Ciclo de procesamiento | `completado` |
+| `estado_aprobacion` | str | no | enum: `borrador` / `en_revision` / `aprobado` / `rechazado`, default `borrador` | Aprobación humana del informe de área | `aprobado` |
 | `creado_en` | datetime | no | default `datetime.now()` | Marca de creación | `2026-01-15T10:31:02` |
 
 ## 2. Entidad `Plantilla`
@@ -104,6 +105,7 @@ Fuente: `app/infrastructure/api/schemas.py`.
 | `municipio_area` | str | `Reporte.municipio_area` |
 | `hash_archivo` | str | `Reporte.hash_archivo` |
 | `estado_procesamiento` | str | `Reporte.estado_procesamiento` |
+| `estado_aprobacion` | str | `Reporte.estado_aprobacion` |
 | `creado_en` | datetime | `Reporte.creado_en` |
 
 ### 6.2 `ExtraccionResponse`
@@ -141,6 +143,81 @@ Fuente: `app/infrastructure/api/schemas.py`.
 | `database` | str | `ok` / `error` |
 | `modelo` | str | `resumen-plantilla` |
 | `stage` | str | `latest` |
+
+## 6bis. Esquemas de la API — módulo IA POA
+
+### 6bis.1 `MaestroCreate` / `MaestroResponse`
+
+`MaestroCreate`: `nombre`, `tipo_informe` (`institucional`), `periodo_origen` (`""`), `contenido_texto`, `secciones_esperadas: list[str]` (`[]`).
+`MaestroResponse`: añade `id`, `activo`, `creado_en`.
+
+### 6bis.2 Peticiones de IA
+
+| Esquema | Campos |
+| --- | --- |
+| `MejorarRequest` | `reporte_id: int` |
+| `EvaluarRequest` | `reporte_id: int`, `documento_maestro_id: int` |
+| `ConsolidarRequest` | `periodo_inicio`, `periodo_fin`, `tipo` (`cuatrimestral`/`anual`) |
+| `AprobacionReporteRequest` | `estado: str` |
+| `AprobarPropuestaRequest` | `texto_editado: str?`, `usuario_revisor: str?` |
+| `RechazarPropuestaRequest` | `motivo: str`, `usuario_revisor: str?` |
+
+### 6bis.3 `PropuestaResponse`
+
+`id`, `reporte_id?`, `tipo`, `periodo_inicio?`, `periodo_fin?`, `reportes_incluidos`, `texto_original`, `texto_propuesto`, `cambios`, `estado`, `texto_editado_humano?`, `motivo_rechazo?`, `usuario_revisor?`, `modelo_llm_usado`, `creado_en`, `aprobado_en?`.
+
+### 6bis.4 `EvaluacionResponse`
+
+`id`, `reporte_id`, `documento_maestro_id`, `puntaje_estructura`, `puntaje_redaccion`, `puntaje_coherencia`, `puntaje_global`, `secciones_esperadas`, `secciones_presentes`, `secciones_omitidas`, `secciones_extra`, `parrafos_inconsistentes`, `veredicto`, `resumen_analisis`, `modelo_llm_usado`, `creado_en`.
+
+## 6ter. Nuevas entidades IA POA
+
+### 6ter.1 `DocumentoMaestro` — tabla `documento_maestros`
+
+| Campo | Tipo | Nulo | Restricciones | Descripción | Ejemplo |
+| --- | --- | --- | --- | --- | --- |
+| `id` | int | no | PK | Identificador único | `1` |
+| `nombre` | str | no | indexado | Nombre del maestro | `maestro-2024` |
+| `tipo_informe` | str | no | default `institucional` | Tipo de informe maestro | `anual` |
+| `periodo_origen` | str | sí | | Periodo de procedencia | `2024` |
+| `contenido_texto` | str | no | texto extraído o pegado | Contenido de referencia | `Informe institucional ...` |
+| `secciones_esperadas` | list[str] | no | JSON, default `[]` | Secciones que debe tener cada informe | `["Contexto", "Avances"]` |
+| `activo` | bool | no | default `true` | Maestro vigente | `true` |
+| `creado_en` | datetime | no | default `now()` | Marca de registro | `2026-09-01T09:00:00` |
+
+### 6ter.2 `PropuestaIA` — tabla `propuestas_ia`
+
+| Campo | Tipo | Nulo | Restricciones | Descripción | Ejemplo |
+| --- | --- | --- | --- | --- | --- |
+| `id` | int | no | PK | Identificador único | `1` |
+| `reporte_id` | int | sí | indexado | Reporte de área (mejora) | `5` |
+| `tipo` | str | no | `mejora_informe` / `consolidacion_institucional` | Tipo de propuesta | `mejora_informe` |
+| `periodo_inicio` / `periodo_fin` | str | sí | `YYYY-MM` | Rango (consolidación) | `2026-01` |
+| `reportes_incluidos` | list[int] | no | JSON | IDs agrupados | `[5, 6, 7]` |
+| `texto_original` | str | no | | Texto fuente | `Contexto: ...` |
+| `texto_propuesto` | str | no | | Borrador de la IA | `# Informe POA ...` |
+| `cambios` | list[dict] | no | JSON | Cambios propuestos | `[{"tipo": "redaccion", ...}]` |
+| `estado` | str | no | `propuesta`/`en_revision`/`aprobado`/`rechazado` | Estado de la propuesta | `propuesta` |
+| `texto_editado_humano` | str | sí | | Texto final aprobado | `Versión final revisada` |
+| `motivo_rechazo` | str | sí | | Motivo del rechazo | `Faltan indicadores` |
+| `usuario_revisor` | str | sí | | Persona que revisó | `ana.plan` |
+| `modelo_llm_usado` | str | no | | Modelo generador | `gpt-4o-mini` |
+| `creado_en` / `aprobado_en` | datetime | — | | Marcas de tiempo | — |
+
+### 6ter.3 `EvaluacionInforme` — tabla `evaluaciones_informes`
+
+| Campo | Tipo | Nulo | Restricciones | Descripción | Ejemplo |
+| --- | --- | --- | --- | --- | --- |
+| `id` | int | no | PK | Identificador único | `1` |
+| `reporte_id` | int | no | indexado | Informe evaluado | `5` |
+| `documento_maestro_id` | int | no | FK maestro | Maestro usado | `1` |
+| `puntaje_*` (estructura/redacción/coherencia/global) | float | no | 0-100 | Métricas de la evaluación | `94.4` |
+| `secciones_esperadas` / `presentes` / `omitidas` / `extra` | list[str] | no | JSON | Cumplimiento de estructura | `["Contexto", ...]` |
+| `parrafos_inconsistentes` | list[dict] | no | JSON | Párrafos marcados | `[{"parrafo": "...", "razon": "corto"}]` |
+| `veredicto` | str | no | `aprobar`/`corregir`/`rechazar` | Veredicto preliminar | `aprobar` |
+| `resumen_analisis` | str | no | | Comentario breve | `Buen cumplimiento` |
+| `modelo_llm_usado` | str | no | | Modelo evaluador | `gpt-4o-mini` |
+| `creado_en` | datetime | no | default `now()` | Marca de evaluación | `2026-09-14T10:00:00` |
 
 ## 7. Estructura interna de `datos_extraidos`
 

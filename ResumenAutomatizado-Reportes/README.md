@@ -12,6 +12,8 @@ infraestructura (BD, PDF, LLM).
 - **Detección de tablas en cascada**: camelot (lattice → stream) con pdfplumber como respaldo automático.
 - **Cálculo de KPIs** por columna: totales, promedios y variaciones porcentuales.
 - **Resúmenes narrativos** por rango de periodos y **comparaciones** entre periodos mediante LLM (OpenAI), con modo mock sin API key.
+- **Módulo de IA para informes POA**: mejora de informes de área, evaluación "maestro–estudiante" contra un documento de referencia y consolidación institucional (cuatrimestral/anual). La IA solo emite **propuestas preliminares**; el equipo planificador revisa, edita y aprueba.
+- **Flujo de aprobación humana**: estados `borrador → en_revision → aprobado / rechazado` por reporte y por propuesta de IA.
 - **Registro de experimentos** en MLflow y métricas de calidad (`quality_scorer`).
 
 ## Stack tecnológico
@@ -31,11 +33,11 @@ infraestructura (BD, PDF, LLM).
 .
 ├── app/
 │   ├── domain/               # entidades + puertos (hexagonal)
-│   ├── application/          # casos de uso (CargarReporte, GenerarResumen, ...)
+│   ├── application/          # casos de uso (CargarReporte, GenerarResumen, informes_ia, ...)
 │   └── infrastructure/       # adaptadores: api, db, extraction, ml
 ├── config/
 │   ├── 02-config-extraction.yaml
-│   └── prompts/              # prompts de resumen general y comparativo
+│   └── prompts/              # prompts de resumen y de IA POA
 ├── tests/                    # suite pytest
 ├── training/                 # entrenamiento y validación con MLflow
 ├── documentation/
@@ -101,6 +103,11 @@ FasAPI ▶│  application/  ─tools→  domain/ports  ◀─implem─  infrast
         │  ProcesarLote            IExtractor                 │  db/ (sqlmodel)
         │  GenerarResumen          IResumenGenerator          │  extraction/ (pdf)
         │  CompararPeriodos        IPlantillaRepo             │  ml/ (llm, kpis)
+        │  MejorarInforme          IDocumentoMaestroRepo      │
+        │  EvaluarInformeMaestro   IPropuestaRepo             │
+        │  ConsolidarInstitucional IEvaluacionRepo            │
+        │  GestionarPropuesta      IAssistenteInformes        │
+        │  CambiarEstadoAprobacion IReporteRepo               │
         └─────────────────────────────────────────────────────┘
                        Postgres      PDF file      OpenAI / mock
 ```
@@ -111,6 +118,19 @@ El flujo de datos por reporte es:
 PDF ─▶ CargarReporte ─▶ Extracción (texto, páginas, tablas, metadata)
        ─▶ KPIs (totales / promedios / variaciones)
        ─▶ GenerarResumen ─▶ narrativa Markdown ─▶ GET /resumenes
+```
+
+### Módulo de IA para informes POA
+
+Flujo de alto nivel (los resultados de la IA son SIEMPRE preliminares):
+
+```
+Documento maestro (PDF/.txt o texto) ─▶ POST /ia/maestros{,/texto}
+Informe de área procesado ─▶ POST /ia/mejorar  ─▶ propuesta (borrador)
+                          ─▶ POST /ia/evaluar  ─▶ evaluación vs. maestro
+Propuestas ─▶ POST /ia/propuestas/{id}/aprobar|rechazar ─▶ reporte aprobado
+Reportes aprobados ─▶ POST /ia/consolidar ─▶ propuesta institucional (cuatrimestral/anual)
+Aprobación final ─▶ POST /ia/propuestas/{id}/aprobar  o  POST /reportes/{id}/aprobacion
 ```
 
 ## API (resumen)
@@ -129,6 +149,20 @@ PDF ─▶ CargarReporte ─▶ Extracción (texto, páginas, tablas, metadata)
 | `GET` | `/resumenes/{id}/comparar?periodo_anterior=` | Comparación entre periodos |
 | `GET` | `/kpis` | Lista KPIs (`periodo`, `nombre_kpi`) |
 | `GET` | `/kpis/tendencia?nombre=&periodos=` | Serie temporal de un KPI |
+| `POST` | `/reportes/{id}/aprobacion` | Cambia el estado de aprobación de un reporte |
+| `POST` | `/ia/maestros` | Registra un documento maestro (PDF o .txt) |
+| `POST` | `/ia/maestros/texto` | Registra un documento maestro desde texto |
+| `GET` | `/ia/maestros` | Lista documentos maestros |
+| `GET` | `/ia/maestros/{id}` | Detalle de un documento maestro |
+| `POST` | `/ia/mejorar` | IA propone versión mejorada de un informe de área |
+| `POST` | `/ia/evaluar` | Evalúa un informe contra el documento maestro |
+| `POST` | `/ia/consolidar` | Consolida informes aprobados en uno institucional |
+| `GET` | `/ia/propuestas` | Lista propuestas de IA |
+| `GET` | `/ia/propuestas/{id}` | Detalle de una propuesta |
+| `POST` | `/ia/propuestas/{id}/aprobar` | Aprobación humana de una propuesta |
+| `POST` | `/ia/propuestas/{id}/rechazar` | Rechazo humano de una propuesta |
+| `GET` | `/ia/evaluaciones` | Lista evaluaciones maestro–estudiante |
+| `GET` | `/ia/evaluaciones/{id}` | Detalle de una evaluación |
 | `GET` | `/health` | Estado del servicio y BD |
 
 Consulta la [documentación de la API](documentation/api-documentacion.md) para
@@ -159,7 +193,8 @@ pytest -q
 ```
 
 La suite cubre routers, repositorios, extracción, matchers de plantillas,
-cálculo de KPIs, generación/comparación de resúmenes y el modo mock del LLM.
+cálculo de KPIs, generación/comparación de resúmenes, el modo mock del LLM,
+los casos de uso del módulo IA POA y el flujo de aprobación humana.
 `conftest.py` configura una BD SQLite temporal para las pruebas.
 
 ## Documentación del dominio

@@ -2,56 +2,22 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ResumenAutomatizado-Reportes",
-    "description": "API para extracción de datos de reportes PDF y generación de resúmenes ejecutivos.",
+    "description": "API para extracción de datos de reportes PDF y generación de resúmenes.",
     "version": "1.0.0"
   },
-  "servers": [
-    {
-      "url": "http://localhost:8000",
-      "description": "Servidor de desarrollo local"
-    }
-  ],
-  "tags": [
-    {"name": "health", "description": "Estado del servicio"},
-    {"name": "reportes", "description": "Carga y consulta de reportes PDF"},
-    {"name": "resumenes", "description": "Generación y consulta de resúmenes"},
-    {"name": "kpis", "description": "KPIs y tendencias"}
-  ],
   "paths": {
-    "/": {
+    "/health": {
       "get": {
-        "tags": ["health"],
-        "summary": "Salud básica",
-        "operationId": "root",
+        "summary": "Health",
+        "operationId": "health_health_get",
         "responses": {
           "200": {
-            "description": "Servicio disponible",
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "status": {"type": "string", "example": "ok"},
-                    "service": {"type": "string", "example": "ResumenAutomatizado-Reportes"}
-                  }
+                  "$ref": "#/components/schemas/HealthResponse"
                 }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/health": {
-      "get": {
-        "tags": ["health"],
-        "summary": "Estado del servicio y la base de datos",
-        "operationId": "health",
-        "responses": {
-          "200": {
-            "description": "Estado del servicio",
-            "content": {
-              "application/json": {
-                "schema": {"$ref": "#/components/schemas/HealthResponse"}
               }
             }
           }
@@ -60,61 +26,95 @@
     },
     "/reportes": {
       "post": {
-        "tags": ["reportes"],
-        "summary": "Carga un reporte PDF y extrae sus datos",
-        "operationId": "subir_reporte",
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Subir Reporte",
+        "operationId": "subir_reporte_reportes_post",
         "requestBody": {
           "required": true,
           "content": {
             "multipart/form-data": {
               "schema": {
-                "type": "object",
-                "required": ["file"],
-                "properties": {
-                  "file": {"type": "string", "format": "binary", "description": "Archivo PDF (.pdf)"}
-                }
+                "$ref": "#/components/schemas/Body_subir_reporte_reportes_post"
               }
             }
           }
         },
         "responses": {
           "201": {
-            "description": "Reporte procesado",
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "properties": {
-                    "reporte_id": {"type": "integer", "example": 1},
-                    "nombre_archivo": {"type": "string", "example": "reporte_enero_2026.pdf"},
-                    "periodo": {"type": "string", "example": "2026-01"},
-                    "estado_procesamiento": {"type": "string", "example": "completado"}
-                  }
+                  "additionalProperties": true,
+                  "title": "Response Subir Reporte Reportes Post"
                 }
               }
             }
           },
-          "400": {"description": "Archivo no válido o excede MAX_PDF_SIZE_MB"},
-          "409": {"description": "El PDF ya fue procesado (hash duplicado)"},
-          "500": {"description": "Error interno durante el procesamiento"}
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
         }
       },
       "get": {
-        "tags": ["reportes"],
-        "summary": "Lista los reportes registrados",
-        "operationId": "listar_reportes",
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Listar Reportes",
+        "operationId": "listar_reportes_reportes_get",
         "parameters": [
-          {"name": "skip", "in": "query", "schema": {"type": "integer", "default": 0}},
-          {"name": "limit", "in": "query", "schema": {"type": "integer", "default": 100}}
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Skip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "title": "Limit"
+            }
+          }
         ],
         "responses": {
           "200": {
-            "description": "Lista de reportes",
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "array",
-                  "items": {"$ref": "#/components/schemas/ReporteResponse"}
+                  "items": {
+                    "$ref": "#/components/schemas/ReporteResponse"
+                  },
+                  "title": "Response Listar Reportes Reportes Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -124,154 +124,318 @@
     },
     "/reportes/lote": {
       "post": {
-        "tags": ["reportes"],
-        "summary": "Carga varios PDFs en lote",
-        "operationId": "subir_lote",
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Subir Lote",
+        "operationId": "subir_lote_reportes_lote_post",
         "requestBody": {
-          "required": true,
           "content": {
             "multipart/form-data": {
               "schema": {
-                "type": "object",
-                "required": ["files"],
-                "properties": {
-                  "files": {
-                    "type": "array",
-                    "items": {"type": "string", "format": "binary"}
-                  }
-                }
+                "$ref": "#/components/schemas/Body_subir_lote_reportes_lote_post"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "201": {
-            "description": "Reportes procesados",
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "additionalProperties": true,
                   "type": "object",
-                  "properties": {
-                    "procesados": {"type": "integer", "example": 3},
-                    "reportes": {"type": "array", "items": {"type": "integer"}, "example": [1, 2, 3]}
-                  }
+                  "title": "Response Subir Lote Reportes Lote Post"
                 }
               }
             }
           },
-          "500": {"description": "Error en el lote"}
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/reportes/{reporte_id}/reprocesar": {
       "post": {
-        "tags": ["reportes"],
-        "summary": "Re-ejecuta la extracción de un reporte almacenado",
-        "operationId": "reprocesar_reporte",
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Reprocesar Reporte",
+        "operationId": "reprocesar_reporte_reportes__reporte_id__reprocesar_post",
         "parameters": [
-          {"name": "reporte_id", "in": "path", "required": true, "schema": {"type": "integer"}}
+          {
+            "name": "reporte_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Reporte Id"
+            }
+          }
         ],
         "responses": {
           "200": {
-            "description": "Extracción re-generada y KPIs recalculados",
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "properties": {
-                    "reporte_id": {"type": "integer", "example": 1},
-                    "estado_procesamiento": {"type": "string", "example": "completado"},
-                    "confianza_ocr": {"type": "number", "example": 0.9}
-                  }
+                  "additionalProperties": true,
+                  "title": "Response Reprocesar Reporte Reportes  Reporte Id  Reprocesar Post"
                 }
               }
             }
           },
-          "404": {"description": "Reporte inexistente o PDF almacenado eliminado"},
-          "500": {"description": "Error durante la extracción"}
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/reportes/{reporte_id}/aprobacion": {
+      "post": {
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Cambiar Estado Aprobacion",
+        "operationId": "cambiar_estado_aprobacion_reportes__reporte_id__aprobacion_post",
+        "parameters": [
+          {
+            "name": "reporte_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Reporte Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AprobacionReporteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReporteResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/reportes/{reporte_id}": {
       "get": {
-        "tags": ["reportes"],
-        "summary": "Obtiene un reporte por ID",
-        "operationId": "obtener_reporte",
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Obtener Reporte",
+        "operationId": "obtener_reporte_reportes__reporte_id__get",
         "parameters": [
-          {"name": "reporte_id", "in": "path", "required": true, "schema": {"type": "integer"}}
+          {
+            "name": "reporte_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Reporte Id"
+            }
+          }
         ],
         "responses": {
           "200": {
-            "description": "Reporte encontrado",
+            "description": "Successful Response",
             "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/ReporteResponse"}}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReporteResponse"
+                }
+              }
             }
           },
-          "404": {"description": "Reporte no encontrado"}
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/reportes/{reporte_id}/extraccion": {
       "get": {
-        "tags": ["reportes"],
-        "summary": "Obtiene la extracción de un reporte",
-        "operationId": "obtener_extraccion",
+        "tags": [
+          "reportes"
+        ],
+        "summary": "Obtener Extraccion",
+        "operationId": "obtener_extraccion_reportes__reporte_id__extraccion_get",
         "parameters": [
-          {"name": "reporte_id", "in": "path", "required": true, "schema": {"type": "integer"}}
+          {
+            "name": "reporte_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Reporte Id"
+            }
+          }
         ],
         "responses": {
           "200": {
-            "description": "Extracción encontrada",
+            "description": "Successful Response",
             "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/ExtraccionResponse"}}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtraccionResponse"
+                }
+              }
             }
           },
-          "404": {"description": "Extracción no encontrada"}
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/resumenes/generar": {
       "post": {
-        "tags": ["resumenes"],
-        "summary": "Genera un resumen para un rango de periodos",
-        "operationId": "generar_resumen",
+        "tags": [
+          "resumenes"
+        ],
+        "summary": "Generar Resumen",
+        "operationId": "generar_resumen_resumenes_generar_post",
         "requestBody": {
-          "required": true,
           "content": {
             "application/json": {
-              "schema": {"$ref": "#/components/schemas/ResumenGenerarRequest"}
+              "schema": {
+                "$ref": "#/components/schemas/ResumenGenerarRequest"
+              }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "201": {
-            "description": "Resumen generado",
+            "description": "Successful Response",
             "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/ResumenResponse"}}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumenResponse"
+                }
+              }
             }
           },
-          "400": {"description": "No hay KPIs en el rango solicitado"},
-          "500": {"description": "Error generando resumen"}
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/resumenes": {
       "get": {
-        "tags": ["resumenes"],
-        "summary": "Lista los resúmenes generados",
-        "operationId": "listar_resumenes",
+        "tags": [
+          "resumenes"
+        ],
+        "summary": "Listar Resumenes",
+        "operationId": "listar_resumenes_resumenes_get",
         "parameters": [
-          {"name": "skip", "in": "query", "schema": {"type": "integer", "default": 0}},
-          {"name": "limit", "in": "query", "schema": {"type": "integer", "default": 100}}
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Skip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "title": "Limit"
+            }
+          }
         ],
         "responses": {
           "200": {
-            "description": "Lista de resúmenes",
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "array",
-                  "items": {"$ref": "#/components/schemas/ResumenResponse"}
+                  "items": {
+                    "$ref": "#/components/schemas/ResumenResponse"
+                  },
+                  "title": "Response Listar Resumenes Resumenes Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -281,80 +445,159 @@
     },
     "/resumenes/{resumen_id}": {
       "get": {
-        "tags": ["resumenes"],
-        "summary": "Obtiene un resumen por ID",
-        "operationId": "obtener_resumen",
+        "tags": [
+          "resumenes"
+        ],
+        "summary": "Obtener Resumen",
+        "operationId": "obtener_resumen_resumenes__resumen_id__get",
         "parameters": [
-          {"name": "resumen_id", "in": "path", "required": true, "schema": {"type": "integer"}}
+          {
+            "name": "resumen_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Resumen Id"
+            }
+          }
         ],
         "responses": {
           "200": {
-            "description": "Resumen encontrado",
+            "description": "Successful Response",
             "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/ResumenResponse"}}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumenResponse"
+                }
+              }
             }
           },
-          "404": {"description": "Resumen no encontrado"}
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/resumenes/{resumen_id}/comparar": {
       "get": {
-        "tags": ["resumenes"],
-        "summary": "Compara el periodo del resumen contra un periodo anterior",
-        "operationId": "comparar_resumen",
+        "tags": [
+          "resumenes"
+        ],
+        "summary": "Comparar Resumen",
+        "operationId": "comparar_resumen_resumenes__resumen_id__comparar_get",
         "parameters": [
-          {"name": "resumen_id", "in": "path", "required": true, "schema": {"type": "integer"}},
+          {
+            "name": "resumen_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Resumen Id"
+            }
+          },
           {
             "name": "periodo_anterior",
             "in": "query",
             "required": true,
-            "schema": {"type": "string", "example": "2025-12"}
+            "schema": {
+              "type": "string",
+              "title": "Periodo Anterior"
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Comparación entre periodos",
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["periodo_anterior", "periodo_actual", "kpis_anterior", "kpis_actual", "variaciones", "narrativa"],
-                  "properties": {
-                    "periodo_anterior": {"type": "string", "example": "2025-12"},
-                    "periodo_actual": {"type": "string", "example": "2026-01"},
-                    "kpis_anterior": {"type": "array", "items": {"$ref": "#/components/schemas/KPICompact"}},
-                    "kpis_actual": {"type": "array", "items": {"$ref": "#/components/schemas/KPICompact"}},
-                    "variaciones": {
-                      "type": "object",
-                      "additionalProperties": {"type": "number"},
-                      "example": {"total_Presupuesto": 6.1}
-                    },
-                    "narrativa": {"type": "string", "example": "## Análisis comparativo ..."}
-                  }
+                  "additionalProperties": true,
+                  "title": "Response Comparar Resumen Resumenes  Resumen Id  Comparar Get"
                 }
               }
             }
           },
-          "400": {"description": "Faltan KPIs en alguno de los periodos"},
-          "404": {"description": "Resumen no encontrado"}
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
         }
       }
     },
     "/kpis": {
       "get": {
-        "tags": ["kpis"],
-        "summary": "Lista KPIs con filtros opcionales",
-        "operationId": "listar_kpis",
+        "tags": [
+          "kpis"
+        ],
+        "summary": "Listar Kpis",
+        "operationId": "listar_kpis_kpis_get",
         "parameters": [
-          {"name": "periodo", "in": "query", "schema": {"type": "string", "example": "2026-01"}},
-          {"name": "nombre_kpi", "in": "query", "schema": {"type": "string", "example": "total_Presupuesto"}}
+          {
+            "name": "periodo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Periodo"
+            }
+          },
+          {
+            "name": "nombre_kpi",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Nombre Kpi"
+            }
+          }
         ],
         "responses": {
           "200": {
-            "description": "KPIs filtrados",
+            "description": "Successful Response",
             "content": {
-              "application/json": {"schema": {"$ref": "#/components/schemas/KPIsResponse"}}
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KPIsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
             }
           }
         }
@@ -362,132 +605,1511 @@
     },
     "/kpis/tendencia": {
       "get": {
-        "tags": ["kpis"],
-        "summary": "Serie temporal de un KPI",
-        "operationId": "tendencia_kpi",
+        "tags": [
+          "kpis"
+        ],
+        "summary": "Tendencia Kpi",
+        "operationId": "tendencia_kpi_kpis_tendencia_get",
         "parameters": [
-          {"name": "nombre", "in": "query", "required": true, "schema": {"type": "string", "example": "total_Ejecutado"}},
-          {"name": "periodos", "in": "query", "schema": {"type": "integer", "default": 3}}
+          {
+            "name": "nombre",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Nombre"
+            }
+          },
+          {
+            "name": "periodos",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 3,
+              "title": "Periodos"
+            }
+          }
         ],
         "responses": {
           "200": {
-            "description": "Serie temporal",
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "array",
-                  "items": {"$ref": "#/components/schemas/KPIResponse"}
+                  "items": {
+                    "$ref": "#/components/schemas/KPIResponse"
+                  },
+                  "title": "Response Tendencia Kpi Kpis Tendencia Get"
                 }
               }
             }
           },
-          "404": {"description": "No hay KPIs para el nombre solicitado"}
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ia/maestros": {
+      "get": {
+        "tags": [
+          "ia-informes"
+        ],
+        "summary": "Listar Maestros",
+        "operationId": "listar_maestros_ia_maestros_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MaestroResponse"
+                  },
+                  "type": "array",
+                  "title": "Response Listar Maestros Ia Maestros Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "ia-informes"
+        ],
+        "summary": "Crear Maestro Archivo",
+        "operationId": "crear_maestro_archivo_ia_maestros_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_crear_maestro_archivo_ia_maestros_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaestroResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ia/maestros/texto": {
+      "post": {
+        "tags": [
+          "ia-informes"
+        ],
+        "summary": "Crear Maestro Texto",
+        "operationId": "crear_maestro_texto_ia_maestros_texto_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaestroCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaestroResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ia/maestros/{maestro_id}": {
+      "get": {
+        "tags": [
+          "ia-informes"
+        ],
+        "summary": "Obtener Maestro",
+        "operationId": "obtener_maestro_ia_maestros__maestro_id__get",
+        "parameters": [
+          {
+            "name": "maestro_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Maestro Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaestroResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ia/mejorar": {
+      "post": {
+        "tags": [
+          "ia-informes"
+        ],
+        "summary": "Mejorar Informe",
+        "operationId": "mejorar_informe_ia_mejorar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MejorarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropuestaResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ia/evaluar": {
+      "post": {
+        "tags": [
+          "ia-informes"
+        ],
+        "summary": "Evaluar Informe",
+        "operationId": "evaluar_informe_ia_evaluar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluacionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ia/consolidar": {
+      "post": {
+        "tags": [
+          "ia-informes"
+        ],
+        "summary": "Consolidar Institucional",
+        "operationId": "consolidar_institucional_ia_consolidar_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsolidarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropuestaResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ia/propuestas": {
+      "get": {
+        "tags": [
+          "ia-informes"
+        ],
+        "summary": "Listar Propuestas",
+        "operationId": "listar_propuestas_ia_propuestas_get",
+        "parameters": [
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Skip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PropuestaResponse"
+                  },
+                  "title": "Response Listar Propuestas Ia Propuestas Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ia/propuestas/{propuesta_id}": {
+      "get": {
+        "tags": [
+          "ia-informes"
+        ],
+        "summary": "Obtener Propuesta",
+        "operationId": "obtener_propuesta_ia_propuestas__propuesta_id__get",
+        "parameters": [
+          {
+            "name": "propuesta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Propuesta Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropuestaResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ia/propuestas/{propuesta_id}/aprobar": {
+      "post": {
+        "tags": [
+          "ia-informes"
+        ],
+        "summary": "Aprobar Propuesta",
+        "operationId": "aprobar_propuesta_ia_propuestas__propuesta_id__aprobar_post",
+        "parameters": [
+          {
+            "name": "propuesta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Propuesta Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AprobarPropuestaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropuestaResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ia/propuestas/{propuesta_id}/rechazar": {
+      "post": {
+        "tags": [
+          "ia-informes"
+        ],
+        "summary": "Rechazar Propuesta",
+        "operationId": "rechazar_propuesta_ia_propuestas__propuesta_id__rechazar_post",
+        "parameters": [
+          {
+            "name": "propuesta_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Propuesta Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RechazarPropuestaRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PropuestaResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ia/evaluaciones": {
+      "get": {
+        "tags": [
+          "ia-informes"
+        ],
+        "summary": "Listar Evaluaciones",
+        "operationId": "listar_evaluaciones_ia_evaluaciones_get",
+        "parameters": [
+          {
+            "name": "skip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 0,
+              "title": "Skip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EvaluacionResponse"
+                  },
+                  "title": "Response Listar Evaluaciones Ia Evaluaciones Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ia/evaluaciones/{evaluacion_id}": {
+      "get": {
+        "tags": [
+          "ia-informes"
+        ],
+        "summary": "Obtener Evaluacion",
+        "operationId": "obtener_evaluacion_ia_evaluaciones__evaluacion_id__get",
+        "parameters": [
+          {
+            "name": "evaluacion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Evaluacion Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvaluacionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/": {
+      "get": {
+        "summary": "Root",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Root  Get"
+                }
+              }
+            }
+          }
         }
       }
     }
   },
   "components": {
     "schemas": {
-      "ReporteResponse": {
-        "type": "object",
-        "required": ["id", "nombre_archivo", "periodo", "municipio_area", "estado_procesamiento", "creado_en"],
+      "AprobacionReporteRequest": {
         "properties": {
-          "id": {"type": "integer"},
-          "nombre_archivo": {"type": "string", "example": "reporte_enero_2026.pdf"},
-          "fecha_reporte": {"type": "string", "format": "date", "example": "2026-01-15"},
-          "periodo": {"type": "string", "example": "2026-01"},
-          "municipio_area": {"type": "string", "example": "Centro"},
-          "hash_archivo": {"type": "string", "example": "a3f5d2b1..."},
-          "estado_procesamiento": {"type": "string", "example": "completado"},
-          "creado_en": {"type": "string", "format": "date-time"}
-        }
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          }
+        },
+        "type": "object",
+        "required": [
+          "estado"
+        ],
+        "title": "AprobacionReporteRequest"
+      },
+      "AprobarPropuestaRequest": {
+        "properties": {
+          "texto_editado": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texto Editado"
+          },
+          "usuario_revisor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Revisor"
+          }
+        },
+        "type": "object",
+        "title": "AprobarPropuestaRequest"
+      },
+      "Body_crear_maestro_archivo_ia_maestros_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "tipo_informe": {
+            "type": "string",
+            "title": "Tipo Informe",
+            "default": "institucional"
+          },
+          "periodo_origen": {
+            "type": "string",
+            "title": "Periodo Origen",
+            "default": ""
+          },
+          "secciones_esperadas": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secciones Esperadas"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_crear_maestro_archivo_ia_maestros_post"
+      },
+      "Body_subir_lote_reportes_lote_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "type": "string",
+              "contentMediaType": "application/octet-stream"
+            },
+            "type": "array",
+            "title": "Files"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "Body_subir_lote_reportes_lote_post"
+      },
+      "Body_subir_reporte_reportes_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_subir_reporte_reportes_post"
+      },
+      "ConsolidarRequest": {
+        "properties": {
+          "periodo_inicio": {
+            "type": "string",
+            "title": "Periodo Inicio"
+          },
+          "periodo_fin": {
+            "type": "string",
+            "title": "Periodo Fin"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo",
+            "default": "cuatrimestral"
+          }
+        },
+        "type": "object",
+        "required": [
+          "periodo_inicio",
+          "periodo_fin"
+        ],
+        "title": "ConsolidarRequest"
+      },
+      "EvaluacionResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "reporte_id": {
+            "type": "integer",
+            "title": "Reporte Id"
+          },
+          "documento_maestro_id": {
+            "type": "integer",
+            "title": "Documento Maestro Id"
+          },
+          "puntaje_estructura": {
+            "type": "number",
+            "title": "Puntaje Estructura"
+          },
+          "puntaje_redaccion": {
+            "type": "number",
+            "title": "Puntaje Redaccion"
+          },
+          "puntaje_coherencia": {
+            "type": "number",
+            "title": "Puntaje Coherencia"
+          },
+          "puntaje_global": {
+            "type": "number",
+            "title": "Puntaje Global"
+          },
+          "secciones_esperadas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Secciones Esperadas"
+          },
+          "secciones_presentes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Secciones Presentes"
+          },
+          "secciones_omitidas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Secciones Omitidas"
+          },
+          "secciones_extra": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Secciones Extra"
+          },
+          "parrafos_inconsistentes": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Parrafos Inconsistentes"
+          },
+          "veredicto": {
+            "type": "string",
+            "title": "Veredicto"
+          },
+          "resumen_analisis": {
+            "type": "string",
+            "title": "Resumen Analisis"
+          },
+          "modelo_llm_usado": {
+            "type": "string",
+            "title": "Modelo Llm Usado"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reporte_id",
+          "documento_maestro_id",
+          "puntaje_estructura",
+          "puntaje_redaccion",
+          "puntaje_coherencia",
+          "puntaje_global",
+          "secciones_esperadas",
+          "secciones_presentes",
+          "secciones_omitidas",
+          "secciones_extra",
+          "parrafos_inconsistentes",
+          "veredicto",
+          "resumen_analisis",
+          "modelo_llm_usado",
+          "creado_en"
+        ],
+        "title": "EvaluacionResponse"
+      },
+      "EvaluarRequest": {
+        "properties": {
+          "reporte_id": {
+            "type": "integer",
+            "title": "Reporte Id"
+          },
+          "documento_maestro_id": {
+            "type": "integer",
+            "title": "Documento Maestro Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reporte_id",
+          "documento_maestro_id"
+        ],
+        "title": "EvaluarRequest"
       },
       "ExtraccionResponse": {
-        "type": "object",
-        "required": ["id", "reporte_id", "datos_extraidos", "confianza_ocr", "tiempo_procesamiento"],
         "properties": {
-          "id": {"type": "integer"},
-          "reporte_id": {"type": "integer"},
-          "datos_extraidos": {"type": "object", "additionalProperties": true},
-          "confianza_ocr": {"type": "number", "format": "float", "example": 0.9},
-          "tiempo_procesamiento": {"type": "number", "format": "float", "example": 0.18}
-        }
-      },
-      "ResumenGenerarRequest": {
-        "type": "object",
-        "required": ["periodo_inicio", "periodo_fin"],
-        "properties": {
-          "periodo_inicio": {"type": "string", "example": "2026-01"},
-          "periodo_fin": {"type": "string", "example": "2026-03"}
-        }
-      },
-      "ResumenResponse": {
-        "type": "object",
-        "required": ["id", "periodo_inicio", "periodo_fin", "reportes_incluidos", "kpis_consolidados", "texto_narrativo", "modelo_llm_usado", "creado_en"],
-        "properties": {
-          "id": {"type": "integer"},
-          "periodo_inicio": {"type": "string", "example": "2026-01"},
-          "periodo_fin": {"type": "string", "example": "2026-03"},
-          "reportes_incluidos": {"type": "array", "items": {"type": "integer"}},
-          "kpis_consolidados": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "reporte_id": {
+            "type": "integer",
+            "title": "Reporte Id"
+          },
+          "datos_extraidos": {
+            "additionalProperties": true,
             "type": "object",
-            "additionalProperties": {
-              "type": "object",
-              "properties": {
-                "valor": {"type": "string", "example": "13460000.00"},
-                "unidad": {"type": "string", "example": "unidades"}
-              }
-            }
+            "title": "Datos Extraidos"
           },
-          "texto_narrativo": {"type": "string", "example": "## Resumen General ..."},
-          "modelo_llm_usado": {"type": "string", "example": "gpt-4o-mini"},
-          "creado_en": {"type": "string", "format": "date-time"}
-        }
-      },
-      "KPICompact": {
+          "confianza_ocr": {
+            "type": "number",
+            "title": "Confianza Ocr"
+          },
+          "tiempo_procesamiento": {
+            "type": "number",
+            "title": "Tiempo Procesamiento"
+          }
+        },
         "type": "object",
-        "required": ["nombre_kpi", "valor", "unidad", "periodo"],
-        "properties": {
-          "nombre_kpi": {"type": "string", "example": "total_Presupuesto"},
-          "valor": {"type": "number", "format": "float", "example": 4350000.0},
-          "unidad": {"type": "string", "example": "unidades"},
-          "periodo": {"type": "string", "example": "2026-01"}
-        }
+        "required": [
+          "id",
+          "reporte_id",
+          "datos_extraidos",
+          "confianza_ocr",
+          "tiempo_procesamiento"
+        ],
+        "title": "ExtraccionResponse"
       },
-      "KPIResponse": {
-        "type": "object",
-        "required": ["id", "reporte_id", "nombre_kpi", "valor", "unidad", "periodo", "calculado_en"],
+      "HTTPValidationError": {
         "properties": {
-          "id": {"type": "integer"},
-          "reporte_id": {"type": "integer"},
-          "nombre_kpi": {"type": "string", "example": "total_Presupuesto"},
-          "valor": {"type": "number", "format": "float", "example": 4350000.0},
-          "unidad": {"type": "string", "example": "unidades"},
-          "periodo": {"type": "string", "example": "2026-01"},
-          "calculado_en": {"type": "string", "format": "date-time"}
-        }
-      },
-      "KPIsResponse": {
-        "type": "object",
-        "required": ["kpis", "total"],
-        "properties": {
-          "kpis": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
             "type": "array",
-            "items": {"$ref": "#/components/schemas/KPIResponse"}
-          },
-          "total": {"type": "integer", "example": 1}
-        }
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
       },
       "HealthResponse": {
-        "type": "object",
-        "required": ["status", "service", "database", "modelo", "stage"],
         "properties": {
-          "status": {"type": "string", "example": "ok"},
-          "service": {"type": "string", "example": "resumen-automatizado-reportes"},
-          "database": {"type": "string", "example": "ok"},
-          "modelo": {"type": "string", "example": "resumen-plantilla"},
-          "stage": {"type": "string", "example": "latest"}
-        }
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service"
+          },
+          "database": {
+            "type": "string",
+            "title": "Database"
+          },
+          "modelo": {
+            "type": "string",
+            "title": "Modelo"
+          },
+          "stage": {
+            "type": "string",
+            "title": "Stage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "service",
+          "database",
+          "modelo",
+          "stage"
+        ],
+        "title": "HealthResponse"
+      },
+      "KPIResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "reporte_id": {
+            "type": "integer",
+            "title": "Reporte Id"
+          },
+          "nombre_kpi": {
+            "type": "string",
+            "title": "Nombre Kpi"
+          },
+          "valor": {
+            "type": "number",
+            "title": "Valor"
+          },
+          "unidad": {
+            "type": "string",
+            "title": "Unidad"
+          },
+          "periodo": {
+            "type": "string",
+            "title": "Periodo"
+          },
+          "calculado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Calculado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reporte_id",
+          "nombre_kpi",
+          "valor",
+          "unidad",
+          "periodo",
+          "calculado_en"
+        ],
+        "title": "KPIResponse"
+      },
+      "KPIsResponse": {
+        "properties": {
+          "kpis": {
+            "items": {
+              "$ref": "#/components/schemas/KPIResponse"
+            },
+            "type": "array",
+            "title": "Kpis"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kpis",
+          "total"
+        ],
+        "title": "KPIsResponse"
+      },
+      "MaestroCreate": {
+        "properties": {
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "tipo_informe": {
+            "type": "string",
+            "title": "Tipo Informe",
+            "default": "institucional"
+          },
+          "periodo_origen": {
+            "type": "string",
+            "title": "Periodo Origen",
+            "default": ""
+          },
+          "contenido_texto": {
+            "type": "string",
+            "title": "Contenido Texto"
+          },
+          "secciones_esperadas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Secciones Esperadas",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "nombre",
+          "contenido_texto"
+        ],
+        "title": "MaestroCreate"
+      },
+      "MaestroResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nombre": {
+            "type": "string",
+            "title": "Nombre"
+          },
+          "tipo_informe": {
+            "type": "string",
+            "title": "Tipo Informe"
+          },
+          "periodo_origen": {
+            "type": "string",
+            "title": "Periodo Origen",
+            "default": ""
+          },
+          "contenido_texto": {
+            "type": "string",
+            "title": "Contenido Texto"
+          },
+          "secciones_esperadas": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Secciones Esperadas"
+          },
+          "activo": {
+            "type": "boolean",
+            "title": "Activo"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "tipo_informe",
+          "contenido_texto",
+          "secciones_esperadas",
+          "activo",
+          "creado_en"
+        ],
+        "title": "MaestroResponse"
+      },
+      "MejorarRequest": {
+        "properties": {
+          "reporte_id": {
+            "type": "integer",
+            "title": "Reporte Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reporte_id"
+        ],
+        "title": "MejorarRequest"
+      },
+      "PropuestaResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "reporte_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reporte Id"
+          },
+          "tipo": {
+            "type": "string",
+            "title": "Tipo"
+          },
+          "periodo_inicio": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periodo Inicio"
+          },
+          "periodo_fin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Periodo Fin"
+          },
+          "reportes_incluidos": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Reportes Incluidos"
+          },
+          "texto_original": {
+            "type": "string",
+            "title": "Texto Original"
+          },
+          "texto_propuesto": {
+            "type": "string",
+            "title": "Texto Propuesto"
+          },
+          "cambios": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Cambios"
+          },
+          "estado": {
+            "type": "string",
+            "title": "Estado"
+          },
+          "texto_editado_humano": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Texto Editado Humano"
+          },
+          "motivo_rechazo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo Rechazo"
+          },
+          "usuario_revisor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Revisor"
+          },
+          "modelo_llm_usado": {
+            "type": "string",
+            "title": "Modelo Llm Usado"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          },
+          "aprobado_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Aprobado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reporte_id",
+          "tipo",
+          "periodo_inicio",
+          "periodo_fin",
+          "reportes_incluidos",
+          "texto_original",
+          "texto_propuesto",
+          "cambios",
+          "estado",
+          "texto_editado_humano",
+          "motivo_rechazo",
+          "usuario_revisor",
+          "modelo_llm_usado",
+          "creado_en",
+          "aprobado_en"
+        ],
+        "title": "PropuestaResponse"
+      },
+      "RechazarPropuestaRequest": {
+        "properties": {
+          "motivo": {
+            "type": "string",
+            "title": "Motivo"
+          },
+          "usuario_revisor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usuario Revisor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "motivo"
+        ],
+        "title": "RechazarPropuestaRequest"
+      },
+      "ReporteResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "nombre_archivo": {
+            "type": "string",
+            "title": "Nombre Archivo"
+          },
+          "fecha_reporte": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fecha Reporte"
+          },
+          "periodo": {
+            "type": "string",
+            "title": "Periodo"
+          },
+          "municipio_area": {
+            "type": "string",
+            "title": "Municipio Area"
+          },
+          "hash_archivo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hash Archivo"
+          },
+          "estado_procesamiento": {
+            "type": "string",
+            "title": "Estado Procesamiento"
+          },
+          "estado_aprobacion": {
+            "type": "string",
+            "title": "Estado Aprobacion"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "nombre_archivo",
+          "periodo",
+          "municipio_area",
+          "estado_procesamiento",
+          "estado_aprobacion",
+          "creado_en"
+        ],
+        "title": "ReporteResponse"
+      },
+      "ResumenGenerarRequest": {
+        "properties": {
+          "periodo_inicio": {
+            "type": "string",
+            "title": "Periodo Inicio"
+          },
+          "periodo_fin": {
+            "type": "string",
+            "title": "Periodo Fin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "periodo_inicio",
+          "periodo_fin"
+        ],
+        "title": "ResumenGenerarRequest"
+      },
+      "ResumenResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "periodo_inicio": {
+            "type": "string",
+            "title": "Periodo Inicio"
+          },
+          "periodo_fin": {
+            "type": "string",
+            "title": "Periodo Fin"
+          },
+          "reportes_incluidos": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Reportes Incluidos"
+          },
+          "kpis_consolidados": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Kpis Consolidados"
+          },
+          "texto_narrativo": {
+            "type": "string",
+            "title": "Texto Narrativo"
+          },
+          "modelo_llm_usado": {
+            "type": "string",
+            "title": "Modelo Llm Usado"
+          },
+          "creado_en": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Creado En"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "periodo_inicio",
+          "periodo_fin",
+          "reportes_incluidos",
+          "kpis_consolidados",
+          "texto_narrativo",
+          "modelo_llm_usado",
+          "creado_en"
+        ],
+        "title": "ResumenResponse"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
       }
     }
   }

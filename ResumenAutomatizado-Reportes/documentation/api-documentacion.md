@@ -13,6 +13,7 @@
 | `POST` | `/reportes` | Carga un reporte PDF y extrae sus datos |
 | `POST` | `/reportes/lote` | Carga varios PDFs en lote |
 | `POST` | `/reportes/{reporte_id}/reprocesar` | Re-ejecuta la extracción de un reporte almacenado |
+| `POST` | `/reportes/{reporte_id}/aprobacion` | Cambia el estado de aprobación de un reporte |
 | `GET` | `/reportes` | Lista los reportes registrados |
 | `GET` | `/reportes/{reporte_id}` | Obtiene un reporte por ID |
 | `GET` | `/reportes/{reporte_id}/extraccion` | Obtiene la extracción de un reporte |
@@ -22,6 +23,19 @@
 | `GET` | `/resumenes/{resumen_id}/comparar` | Compara el periodo del resumen con otro |
 | `GET` | `/kpis` | Lista KPIs (filtros `periodo`, `nombre_kpi`) |
 | `GET` | `/kpis/tendencia` | Serie temporal de un KPI |
+| `POST` | `/ia/maestros` | Registra un documento maestro (PDF o `.txt`) |
+| `POST` | `/ia/maestros/texto` | Registra un documento maestro desde texto |
+| `GET` | `/ia/maestros` | Lista documentos maestros |
+| `GET` | `/ia/maestros/{maestro_id}` | Detalle de un documento maestro |
+| `POST` | `/ia/mejorar` | IA propone versión mejorada de un informe de área |
+| `POST` | `/ia/evaluar` | Evalúa un informe contra el documento maestro |
+| `POST` | `/ia/consolidar` | Consolida informes aprobados (cuatrimestral/anual) |
+| `GET` | `/ia/propuestas` | Lista propuestas de IA |
+| `GET` | `/ia/propuestas/{propuesta_id}` | Detalle de una propuesta |
+| `POST` | `/ia/propuestas/{propuesta_id}/aprobar` | Aprobación humana de una propuesta |
+| `POST` | `/ia/propuestas/{propuesta_id}/rechazar` | Rechazo humano de una propuesta |
+| `GET` | `/ia/evaluaciones` | Lista evaluaciones maestro–estudiante |
+| `GET` | `/ia/evaluaciones/{evaluacion_id}` | Detalle de una evaluación |
 
 ---
 
@@ -435,7 +449,149 @@ curl -s -X POST http://localhost:8000/resumenes/generar \
 
 ## Referencias de código
 
-- Routers: `app/infrastructure/api/routers/{health,reportes,resumenes,kpis}.py`
+- Routers: `app/infrastructure/api/routers/{health,reportes,resumenes,kpis,informes_ia}.py`
 - Esquemas: `app/infrastructure/api/schemas.py`
 - Aplicación: `app/main.py`
 - Códigos descriptivos de error en `app/application/cargar_reporte.py` (`RegistroDuplicadoError`).
+
+---
+
+# Anexo — Módulo de IA para informes POA
+
+> Los endpoints bajo `/ia` generan **propuestas preliminares**. La aprobación
+> final la realiza el equipo planificador con `POST /ia/propuestas/{id}/aprobar|rechazar`
+> o `POST /reportes/{id}/aprobacion`. Sin `OPENAI_API_KEY` el asistente opera en
+> **modo mock determinista**.
+
+## A.1 `POST /ia/maestros` — registrar un documento maestro (archivo)
+
+`multipart/form-data`. Acepta PDF o texto plano (`.txt`); de un PDF se extrae
+`texto_completo` con el pipeline normal.
+
+```bash
+curl -s -X POST http://localhost:8000/ia/maestros \
+  -F "file=@maestro_2024.pdf" \
+  -F "nombre=maestro-2024" \
+  -F "tipo_informe=anual" \
+  -F 'secciones_esperadas=["Contexto","Avances","Indicadores"]' \
+  | python3 -m json.tool
+```
+
+| Código | Caso |
+| --- | --- |
+| `201` | Maestro creado |
+| `400` | Extensión no soportada o sin texto útil |
+
+## A.2 `POST /ia/maestros/texto` — registrar un documento maestro (JSON)
+
+```json
+{
+  "nombre": "maestro-2024",
+  "tipo_informe": "anual",
+  "periodo_origen": "2024",
+  "contenido_texto": "Informe institucional de referencia...",
+  "secciones_esperadas": ["Contexto", "Avances", "Indicadores"]
+}
+```
+
+## A.3 `POST /ia/mejorar` — propuesta de mejora de un informe de área
+
+Requiere un reporte `completado` con texto extraído. Devuelve una
+`PropuestaIA` en estado `propuesta`.
+
+```bash
+curl -s -X POST http://localhost:8000/ia/mejorar \
+  -H "Content-Type: application/json" -d '{"reporte_id": 1}'
+```
+
+```json
+{
+  "id": 1,
+  "reporte_id": 1,
+  "tipo": "mejora_informe",
+  "estado": "propuesta",
+  "texto_original": "Contexto: ...",
+  "texto_propuesto": "# Informe POA del área ...",
+  "cambios": [
+    {"tipo": "estructura", "descripcion": "..."},
+    {"tipo": "redaccion", "descripcion": "..."}
+  ],
+  "modelo_llm_usado": "gpt-4o-mini"
+}
+```
+
+| Código | Caso |
+| --- | --- |
+| `404` | Reporte inexistente |
+| `400` | Reporte no procesado o sin texto extraído |
+| `201` | Propuesta generada |
+
+## A.4 `POST /ia/evaluar` — evaluación maestro–estudiante
+
+```bash
+curl -s -X POST http://localhost:8000/ia/evaluar \
+  -H "Content-Type: application/json" \
+  -d '{"reporte_id": 1, "documento_maestro_id": 1}'
+```
+
+```json
+{
+  "reporte_id": 1,
+  "documento_maestro_id": 1,
+  "puntaje_estructura": 100.0,
+  "puntaje_redaccion": 88.0,
+  "puntaje_coherencia": 94.0,
+  "puntaje_global": 95.2,
+  "secciones_esperadas": ["Contexto", "Avances"],
+  "secciones_presentes": ["Contexto", "Avances"],
+  "secciones_omitidas": [],
+  "secciones_extra": [],
+  "parrafos_inconsistentes": [],
+  "veredicto": "aprobar",
+  "resumen_analisis": "Buen cumplimiento (modo mock)"
+}
+```
+
+Veredicto: `aprobar` ≥ 80 · `corregir` ≥ 50 · `rechazar` < 50 (sobre `puntaje_global`).
+
+## A.5 `POST /ia/consolidar` — consolidación institucional
+
+Solo consolida reportes con `estado_aprobacion == aprobado`.
+
+```bash
+curl -s -X POST http://localhost:8000/ia/consolidar \
+  -H "Content-Type: application/json" \
+  -d '{"periodo_inicio": "2026-01", "periodo_fin": "2026-03", "tipo": "cuatrimestral"}'
+```
+
+| Código | Caso |
+| --- | --- |
+| `400` | `tipo` no es `cuatrimestral`/`anual`, o no hay reportes aprobados en el rango |
+| `201` | Propuesta de consolidación generada |
+
+## A.6 Aprobación humana
+
+```bash
+# Aprobar una propuesta (con edición opcional y revisor)
+curl -s -X POST http://localhost:8000/ia/propuestas/1/aprobar \
+  -H "Content-Type: application/json" \
+  -d '{"texto_editado": "Versión final revisada", "usuario_revisor": "ana.plan"}'
+
+# Rechazar una propuesta (obligatorio motivo)
+curl -s -X POST http://localhost:8000/ia/propuestas/1/rechazar \
+  -H "Content-Type: application/json" \
+  -d '{"motivo": "Faltan indicadores de impacto", "usuario_revisor": "ana.plan"}'
+
+# Fijar manualmente el estado de aprobación de un reporte
+curl -s -X POST http://localhost:8000/reportes/1/aprobacion \
+  -H "Content-Type: application/json" -d '{"estado": "en_revision"}'
+```
+
+Estados de aprobación válidos de `Reporte`: `borrador`, `en_revision`,
+`aprobado`, `rechazado`.
+
+## A.7 Consultas
+
+- `GET /ia/maestros` · `GET /ia/maestros/{id}`
+- `GET /ia/propuestas` · `GET /ia/propuestas/{id}`
+- `GET /ia/evaluaciones` · `GET /ia/evaluaciones/{id}`

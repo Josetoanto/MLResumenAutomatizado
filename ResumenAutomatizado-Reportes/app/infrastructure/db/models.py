@@ -15,6 +15,7 @@ class Reporte(SQLModel, table=True):
     municipio_area: str
     hash_archivo: str = Field(index=True)
     estado_procesamiento: str = "pendiente"
+    estado_aprobacion: str = "borrador"
     creado_en: datetime = Field(default_factory=datetime.now)
 
 
@@ -64,5 +65,74 @@ class Resumen(SQLModel, table=True):
     )
     kpis_consolidados: dict = Field(default_factory=dict, sa_column=Column(JSON))
     texto_narrativo: str = ""
+    modelo_llm_usado: str = ""
+    creado_en: datetime = Field(default_factory=datetime.now)
+
+
+class DocumentoMaestro(SQLModel, table=True):
+    __tablename__ = "documento_maestros"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    nombre: str = Field(index=True)
+    tipo_informe: str = "institucional"
+    periodo_origen: str = ""
+    contenido_texto: str = ""
+    secciones_esperadas: list[str] = Field(
+        default_factory=list, sa_column=Column(JSON)
+    )
+    activo: bool = True
+    creado_en: datetime = Field(default_factory=datetime.now)
+
+
+class PropuestaIA(SQLModel, table=True):
+    __tablename__ = "propuestas_ia"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    reporte_id: Optional[int] = Field(default=None, index=True)
+    tipo: str = Field(index=True)
+    periodo_inicio: Optional[str] = None
+    periodo_fin: Optional[str] = None
+    reportes_incluidos: list[int] = Field(
+        default_factory=list, sa_column=Column(JSON)
+    )
+    texto_original: str = ""
+    texto_propuesto: str = ""
+    cambios: list[dict] = Field(default_factory=list, sa_column=Column(JSON))
+    estado: str = "propuesta"
+    texto_editado_humano: Optional[str] = None
+    motivo_rechazo: Optional[str] = None
+    usuario_revisor: Optional[str] = None
+    modelo_llm_usado: str = ""
+    creado_en: datetime = Field(default_factory=datetime.now)
+    aprobado_en: Optional[datetime] = None
+
+
+class EvaluacionInforme(SQLModel, table=True):
+    __tablename__ = "evaluaciones_informes"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    reporte_id: int = Field(index=True)
+    documento_maestro_id: int
+    puntaje_estructura: float = 0.0
+    puntaje_redaccion: float = 0.0
+    puntaje_coherencia: float = 0.0
+    puntaje_global: float = 0.0
+    secciones_esperadas: list[str] = Field(
+        default_factory=list, sa_column=Column(JSON)
+    )
+    secciones_presentes: list[str] = Field(
+        default_factory=list, sa_column=Column(JSON)
+    )
+    secciones_omitidas: list[str] = Field(
+        default_factory=list, sa_column=Column(JSON)
+    )
+    secciones_extra: list[str] = Field(
+        default_factory=list, sa_column=Column(JSON)
+    )
+    parrafos_inconsistentes: list[dict] = Field(
+        default_factory=list, sa_column=Column(JSON)
+    )
+    veredicto: str = "corregir"
+    resumen_analisis: str = ""
     modelo_llm_usado: str = ""
     creado_en: datetime = Field(default_factory=datetime.now)

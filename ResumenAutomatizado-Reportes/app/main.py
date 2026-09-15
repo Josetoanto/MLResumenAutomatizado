@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.infrastructure.db.session import init_db
-from app.infrastructure.api.routers import health, reportes, resumenes, kpis
+from app.infrastructure.api.routers import health, reportes, resumenes, kpis, informes_ia
 
 
 @asynccontextmanager
@@ -32,6 +32,7 @@ app.include_router(health.router)
 app.include_router(reportes.router)
 app.include_router(resumenes.router)
 app.include_router(kpis.router)
+app.include_router(informes_ia.router)
 
 
 @app.get("/")

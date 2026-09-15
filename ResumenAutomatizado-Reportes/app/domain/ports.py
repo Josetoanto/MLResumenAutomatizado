@@ -1,5 +1,17 @@
 from abc import ABC, abstractmethod
-from app.domain.entities import Reporte, Extraccion, KPI, Resumen, Plantilla
+
+from app.domain.entities import (
+    Reporte,
+    Extraccion,
+    KPI,
+    Resumen,
+    Plantilla,
+    DocumentoMaestro,
+    PropuestaIA,
+    EvaluacionInforme,
+    MejoraInformeResultado,
+    EvaluacionResultado,
+)
 
 
 class IReporteRepo(ABC):
@@ -99,4 +111,72 @@ class IResumenGenerator(ABC):
         kpis_anterior: list[dict],
         datos_actual: dict,
         kpis_actual: list[dict],
+    ) -> str: ...
+
+
+class IDocumentoMaestroRepo(ABC):
+    @abstractmethod
+    def save(self, maestro: DocumentoMaestro) -> DocumentoMaestro: ...
+
+    @abstractmethod
+    def get_by_id(self, id: int) -> DocumentoMaestro | None: ...
+
+    @abstractmethod
+    def get_activo(self) -> DocumentoMaestro | None: ...
+
+    @abstractmethod
+    def list_all(self) -> list[DocumentoMaestro]: ...
+
+
+class IPropuestaRepo(ABC):
+    @abstractmethod
+    def save(self, propuesta: PropuestaIA) -> PropuestaIA: ...
+
+    @abstractmethod
+    def get_by_id(self, id: int) -> PropuestaIA | None: ...
+
+    @abstractmethod
+    def list_by_reporte(self, reporte_id: int) -> list[PropuestaIA]: ...
+
+    @abstractmethod
+    def list_all(self, skip: int = 0, limit: int = 100) -> list[PropuestaIA]: ...
+
+
+class IEvaluacionRepo(ABC):
+    @abstractmethod
+    def save(self, evaluacion: EvaluacionInforme) -> EvaluacionInforme: ...
+
+    @abstractmethod
+    def get_by_id(self, id: int) -> EvaluacionInforme | None: ...
+
+    @abstractmethod
+    def list_by_reporte(self, reporte_id: int) -> list[EvaluacionInforme]: ...
+
+    @abstractmethod
+    def list_all(self, skip: int = 0, limit: int = 100) -> list[EvaluacionInforme]: ...
+
+
+class IAssistenteInformes(ABC):
+    @abstractmethod
+    def mejorar_informe(
+        self,
+        texto_original: str,
+        datos: dict | None = None,
+    ) -> MejoraInformeResultado: ...
+
+    @abstractmethod
+    def evaluar_contra_maestro(
+        self,
+        texto_estudiante: str,
+        secciones_esperadas: list[str],
+        texto_maestro: str,
+    ) -> EvaluacionResultado: ...
+
+    @abstractmethod
+    def consolidar_institucional(
+        self,
+        informes: list[dict],
+        periodo_inicio: str,
+        periodo_fin: str,
+        tipo: str,
     ) -> str: ...

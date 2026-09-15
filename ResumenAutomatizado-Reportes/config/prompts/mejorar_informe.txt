@@ -1,0 +1,22 @@
+Eres un redactor experto en informes institucionales (POA - Plan Operativo Anual).
+Tu tarea es proponer una versión MEJORADA del informe de un área/municipio, conservando
+estrictamente los hechos y cifras del original. No inventes datos.
+
+Objetivos de la mejora:
+1. Mejora la estructura: introduce títulos y secciones claras (Contexto, Actividades
+   realizadas, Avances, Indicadores/KPIs, Problemas y riesgos, Próximos pasos).
+2. Mejora la redacción: corrige errores gramaticales, construye oraciones coherentes
+   y profesionales, evita repeticiones.
+3. Elimina o marca párrafos incongruentes o contradictorios.
+4. Conserva todas las cifras y nombres tal como aparecen en el original.
+
+## Informe original del área
+{texto_original}
+
+## Datos extraídos (referencia, no alterarlos)
+{datos}
+
+## Formato de salida
+Primero entrega el informe mejorado completo en Markdown.
+Después, si el modelo puede, añade un bloque JSON con las claves
+"cambios" (lista de objetos con "tipo" y "descripcion") resumiendo las mejoras aplicadas.

@@ -5,6 +5,10 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlmodel import Session
 
 from app.application.cargar_reporte import CargarReporte, RegistroDuplicadoError
+from app.application.informes_ia import (
+    CambiarEstadoAprobacion,
+    ReporteNoEncontradoError as InformesIAReporteNoEncontrado,
+)
 from app.application.procesar_lote import ProcesarLote
 from app.application.reprocesar_reporte import (
     ReprocesarReporte,
@@ -14,7 +18,11 @@ from app.application.reprocesar_reporte import (
 from app.config import settings
 from app.domain.entities import Extraccion
 from app.domain.ports import IReporteRepo, IExtraccionRepo
-from app.infrastructure.api.schemas import ReporteResponse, ExtraccionResponse
+from app.infrastructure.api.schemas import (
+    ReporteResponse,
+    ExtraccionResponse,
+    AprobacionReporteRequest,
+)
 from app.infrastructure.db.session import get_session
 from app.infrastructure.db.repos import (
     ReporteRepo,
@@ -199,6 +207,36 @@ def reprocesar_reporte(
     }
 
 
+@router.post("/{reporte_id}/aprobacion", status_code=200, response_model=ReporteResponse)
+def cambiar_estado_aprobacion(
+    reporte_id: int,
+    solicitud: AprobacionReporteRequest,
+    session: Session = Depends(get_session),
+) -> ReporteResponse:
+    try:
+        reporte = CambiarEstadoAprobacion(ReporteRepo(session)).execute(
+            reporte_id, solicitud.estado
+        )
+    except InformesIAReporteNoEncontrado as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        session.rollback()
+        raise HTTPException(status_code=500, detail=f"Error cambiando estado: {exc}")
+    return ReporteResponse(
+        id=reporte.id,
+        nombre_archivo=reporte.nombre_archivo,
+        fecha_reporte=reporte.fecha_reporte.isoformat(),
+        periodo=reporte.periodo,
+        municipio_area=reporte.municipio_area,
+        hash_archivo=reporte.hash_archivo,
+        estado_procesamiento=reporte.estado_procesamiento,
+        estado_aprobacion=reporte.estado_aprobacion,
+        creado_en=reporte.creado_en,
+    )
+
+
 @router.get("", response_model=list[ReporteResponse])
 def listar_reportes(
     skip: int = 0,
@@ -216,6 +254,7 @@ def listar_reportes(
             municipio_area=r.municipio_area,
             hash_archivo=r.hash_archivo,
             estado_procesamiento=r.estado_procesamiento,
+            estado_aprobacion=r.estado_aprobacion,
             creado_en=r.creado_en,
         )
         for r in reportes
@@ -239,6 +278,7 @@ def obtener_reporte(
         municipio_area=reporte.municipio_area,
         hash_archivo=reporte.hash_archivo,
         estado_procesamiento=reporte.estado_procesamiento,
+        estado_aprobacion=reporte.estado_aprobacion,
         creado_en=reporte.creado_en,
     )
 
