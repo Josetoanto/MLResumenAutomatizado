@@ -19,3 +19,5 @@ build/
 .ipynb_checkpoints/
 *.pdf
 !documentation/reportes_ejemplo/*.pdf
+.vercel
+.env*

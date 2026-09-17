@@ -31,6 +31,11 @@
         ],
         "summary": "Subir Reporte",
         "operationId": "subir_reporte_reportes_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -72,6 +77,11 @@
         ],
         "summary": "Listar Reportes",
         "operationId": "listar_reportes_reportes_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "skip",
@@ -162,7 +172,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
       }
     },
     "/reportes/{reporte_id}/reprocesar": {
@@ -172,6 +187,11 @@
         ],
         "summary": "Reprocesar Reporte",
         "operationId": "reprocesar_reporte_reportes__reporte_id__reprocesar_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "reporte_id",
@@ -216,6 +236,11 @@
         ],
         "summary": "Cambiar Estado Aprobacion",
         "operationId": "cambiar_estado_aprobacion_reportes__reporte_id__aprobacion_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "reporte_id",
@@ -268,6 +293,11 @@
         ],
         "summary": "Obtener Reporte",
         "operationId": "obtener_reporte_reportes__reporte_id__get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "reporte_id",
@@ -310,6 +340,11 @@
         ],
         "summary": "Obtener Extraccion",
         "operationId": "obtener_extraccion_reportes__reporte_id__extraccion_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "reporte_id",
@@ -383,7 +418,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
       }
     },
     "/resumenes": {
@@ -393,6 +433,11 @@
         ],
         "summary": "Listar Resumenes",
         "operationId": "listar_resumenes_resumenes_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "skip",
@@ -450,6 +495,11 @@
         ],
         "summary": "Obtener Resumen",
         "operationId": "obtener_resumen_resumenes__resumen_id__get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "resumen_id",
@@ -492,6 +542,11 @@
         ],
         "summary": "Comparar Resumen",
         "operationId": "comparar_resumen_resumenes__resumen_id__comparar_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "resumen_id",
@@ -545,6 +600,11 @@
         ],
         "summary": "Listar Kpis",
         "operationId": "listar_kpis_kpis_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "periodo",
@@ -610,6 +670,11 @@
         ],
         "summary": "Tendencia Kpi",
         "operationId": "tendencia_kpi_kpis_tendencia_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "nombre",
@@ -681,7 +746,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
       },
       "post": {
         "tags": [
@@ -720,7 +790,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
       }
     },
     "/ia/maestros/texto": {
@@ -761,7 +836,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
       }
     },
     "/ia/maestros/{maestro_id}": {
@@ -771,6 +851,11 @@
         ],
         "summary": "Obtener Maestro",
         "operationId": "obtener_maestro_ia_maestros__maestro_id__get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "maestro_id",
@@ -844,7 +929,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
       }
     },
     "/ia/evaluar": {
@@ -885,7 +975,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
       }
     },
     "/ia/consolidar": {
@@ -926,7 +1021,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ]
       }
     },
     "/ia/propuestas": {
@@ -936,6 +1036,11 @@
         ],
         "summary": "Listar Propuestas",
         "operationId": "listar_propuestas_ia_propuestas_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "skip",
@@ -993,6 +1098,11 @@
         ],
         "summary": "Obtener Propuesta",
         "operationId": "obtener_propuesta_ia_propuestas__propuesta_id__get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "propuesta_id",
@@ -1035,6 +1145,11 @@
         ],
         "summary": "Aprobar Propuesta",
         "operationId": "aprobar_propuesta_ia_propuestas__propuesta_id__aprobar_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "propuesta_id",
@@ -1087,6 +1202,11 @@
         ],
         "summary": "Rechazar Propuesta",
         "operationId": "rechazar_propuesta_ia_propuestas__propuesta_id__rechazar_post",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "propuesta_id",
@@ -1139,6 +1259,11 @@
         ],
         "summary": "Listar Evaluaciones",
         "operationId": "listar_evaluaciones_ia_evaluaciones_get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "skip",
@@ -1196,6 +1321,11 @@
         ],
         "summary": "Obtener Evaluacion",
         "operationId": "obtener_evaluacion_ia_evaluaciones__evaluacion_id__get",
+        "security": [
+          {
+            "APIKeyHeader": []
+          }
+        ],
         "parameters": [
           {
             "name": "evaluacion_id",
@@ -2110,6 +2240,13 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "APIKeyHeader": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
       }
     }
   }

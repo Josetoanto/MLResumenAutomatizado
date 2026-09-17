@@ -128,8 +128,15 @@ pytest -q
 | `MODELO_NOMBRE` | `resumen-plantilla` | no | Nombre del modelo registrado en MLflow (reportado en `/health`). |
 | `MODELO_STAGE` | `latest` | no | Stage del modelo (reportado en `/health`). |
 | `MAX_PDF_SIZE_MB` | `50` | no | Límite de tamaño de archivo aceptado por `POST /reportes`. |
+| `API_KEYS` | *(vacía)* | no* | Claves `X-API-Key` separadas por coma. Vacía ⇒ autenticación desactivada; en producción configúrela siempre. |
+| `ALLOWED_ORIGINS` | `*` | no | Orígenes CORS permitidos separados por coma (en producción ponga el dominio exacto). |
+| `RATE_LIMIT_ENABLED` | `false` | no | Activa el rate limiting in-app (ventana deslizante por IP). |
+| `RATE_LIMIT_PER_MINUTE` | `120` | no | Límite global por IP/minuto cuando `RATE_LIMIT_ENABLED=1`. |
+| `RATE_LIMIT_IA_PER_MINUTE` | `30` | no | Límite para rutas `/ia/**`. |
+| `RATE_LIMIT_REPORTES_PER_MINUTE` | `20` | no | Límite para `POST /reportes*`. |
 
 \* Requerida para resúmenes LLM reales; el modo mock es suficiente para pruebas locales.
+\*\* `API_KEYS` debe configurarse en producción para evitar uso indebido (uploads costosos y consumo de LLM).
 
 ## 6. Acceso a la UI de MLflow
 
@@ -185,3 +192,78 @@ métricas se registran con `try/except`.
 | La extracción no tiene `tablas` | `camelot-py` no instalado | `pip install "camelot-py[base]"` y reinicie la API. |
 | El resumen sale `[RESUMEN GENERADO EN MODO MOCK...]` | `OPENAI_API_KEY` vacía | Configure la llave en `.env`. |
 | No puedo usar tesseract en macOS | Binario no instalado | `brew install tesseract` (o `apt-get` en Linux). |
+
+## 10. Despliegue en Vercel + Neon (producción)
+
+Despliegue serverless de la API con Swagger público en `/docs`. Requiere una BD
+PostgreSQL externa: **Neon** (la BD de Vercel Storage también es compatible).
+
+### 10.1 Requisitos
+
+- `vercel` CLI ([instalar](https://vercel.com/docs/cli)):
+  ```bash
+  npm i -g vercel && vercel login
+  ```
+- Proyecto Neon con una base creada y su cadena de conexión
+  `postgresql+psycopg2://user:pass@ep-xxx.aws.neon.tech/<db>?sslmode=require`.
+
+### 10.2 Cambios de código aplicados para serverless
+
+| Cambio | Motivación |
+| --- | --- |
+| `app/infrastructure/db/session.py` | `connect_args` solo para SQLite; `pool_pre_ping` + `connect_timeout` para PostgreSQL. |
+| `app/infrastructure/api/auth.py` + `main.py` | Autenticación `X-API-Key` (tiempo constante) en routers `reportes`, `resumenes`, `kpis`, `informes_ia`; públicos: `/`, `/health`, `/docs`, `/openapi.json`. |
+| `app/infrastructure/api/middleware/rate_limit.py` | Rate limiting in-app por IP (ventana deslizante) si `RATE_LIMIT_ENABLED=1`; buckets global `/ia/**` `/reportes`. |
+| `main.py` CORS | Orígenes desde `ALLOWED_ORIGINS`, `allow_credentials=False`, métodos restringidos. |
+| `cargar_reporte.py` | Validación de firma `%PDF-` además de extensión y tamaño máx. |
+| `requirements.txt` / `requirements-train.txt` | El runtime de Vercel solo instala `requirements.txt` (sin `uvicorn`, `mlflow`, `scikit-learn`, `camelot`); las deps de entrenamiento quedan en `requirements-train.txt` (Docker). |
+
+Ficheros de despliegue: `vercel.json` (`functions.app/main.py.maxDuration = 60`) y
+`.vercelignore` (excluye `data/`, `training/`, `tests/`, `documentation/`, `.env`, etc.).
+
+### 10.3 Configurar variables y desplegar
+
+```bash
+cd ResumenAutomatizado-Reportes
+
+vercel link            # conecta con un proyecto (o crea uno) de Vercel
+vercel env add DATABASE_URL production
+vercel env add OPENAI_API_KEY production
+vercel env add API_KEYS production
+vercel env add OPENAI_MODEL production
+vercel env add ALLOWED_ORIGINS production   # https://<proyecto>.vercel.app
+vercel env add RATE_LIMIT_ENABLED production # 1
+vercel deploy --prod
+```
+
+> En el dashboard de **Project Settings → Environment Variables** marque
+> `DATABASE_URL`, `OPENAI_API_KEY` y `API_KEYS` como **Sensitive**.
+
+Verificación:
+
+```bash
+curl https://<proyecto>.vercel.app/health            # {"status":"ok",database:"ok"}
+curl https://<proyecto>.vercel.app/docs              # Swagger público
+curl -H "X-API-Key: <clave>" https://<proyecto>.vercel.app/reportes   # 200
+curl https://<proyecto>.vercel.app/reportes          # 401 sin clave
+```
+
+### 10.4 Seguridad recomendada en Vercel
+
+1. **Firewall del proyecto** (dashboard): active **Attack Challenge Mode** (basic)
+   y añada una regla de **rate limiting** global (~120 req/min por IP). El
+   limitador in-app cubre rutas sensibles (`/ia/**`, `/reportes`) por si el
+   firewall no está configurado.
+2. Marque las variables sensibles como *Sensitive* (ver §10.3). No versiona `.env`.
+3. Rotar `OPENAI_API_KEY` si se ha compartido en demos.
+4. Registrar el dominio final en `ALLOWED_ORIGINS` y evitar `*` en producción.
+
+### 10.5 Limitaciones en Vercel
+
+| Limitación | Detalle |
+| --- | --- |
+| **OCR (Tesseract)** | El binario no existe en el runtime de Vercel. PDFs escaneados sin texto nativo quedarán con extracción pobre; el extractor degrada a texto nativo sin crashear. |
+| **Tablas camelot** | Requiere ghostscript en runtime; se usa el fallback a `pdfplumber`. |
+| **`data/pdfs`** | Es efímero (el filesystem es de sólo lectura desmochado); `POST /reportes` funciona leyendo el archivo temporal, pero la copia persistida no sobrevive a cold starts. |
+| **Tamaño de función** | Si el build supera ~250 MB descomprimidos, active **Large Functions** (Fluid) con `VERCEL_SUPPORT_LARGE_FUNCTIONS=1`. |
+| **Estado del rate limiter** | En serverless es por instancia; es un complemento del firewall, no un límite global duro. |

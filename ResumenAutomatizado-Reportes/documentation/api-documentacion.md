@@ -4,6 +4,23 @@
 > **Servicio:** ResumenAutomatizado-Reportes — extracción de datos de reportes PDF y generación de resúmenes ejecutivos.
 > **Esquema OpenAPI interactivo:** `http://localhost:8000/docs` (Swagger UI) y `http://localhost:8000/openapi.json`.
 
+## Autenticación
+
+En producción (`API_KEYS` configurada en el entorno) los routers **`/reportes`,
+`/resumenes`, `/kpis` e `/ia`** exigen el header:
+
+```
+X-API-Key: <clave>
+```
+
+Rutas públicas (sin clave): `/`, `/health`, `/docs`, `/redoc`, `/openapi.json`.
+Sin clave válida la API responde `401`. Swagger UI incluye el botón **Authorize**
+para ingresar la clave. Cuando `API_KEYS` está vacía (desarrollo/CI) la
+autenticación queda desactivada y no hay restricción.
+
+Los ejemplos de `curl` de este documento incluyen `-H "X-API-Key: <clave>"` de
+forma opcional; quítalo sólo cuando la API esté protegida.
+
 ## Endpoints
 
 | Método | Ruta | Descripción |

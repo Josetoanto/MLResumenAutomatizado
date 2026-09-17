@@ -168,6 +168,15 @@ Aprobación final ─▶ POST /ia/propuestas/{id}/aprobar  o  POST /reportes/{id
 Consulta la [documentación de la API](documentation/api-documentacion.md) para
 curl y payloads; el spec OpenAPI se sirve en `/openapi.json`.
 
+> En producción usa `-H "X-API-Key: <clave>"` en las rutas protegidas (ver
+> `API_KEYS` más abajo).
+
+## Despliegue
+
+- **Docker Compose** (desarrollo/QA): ver `documentation/DEPLOY.md`.
+- **Vercel + Neon** (producción, serverless con Swagger público): ver la sección
+  "Despliegue en Vercel" en `documentation/DEPLOY.md`.
+
 ## Variables de entorno
 
 | Variable | Default | Descripción |
@@ -181,6 +190,17 @@ curl y payloads; el spec OpenAPI se sirve en `/openapi.json`.
 | `MODELO_STAGE` | `latest` | Stage del modelo |
 | `MAX_PDF_SIZE_MB` | `50` | Tamaño máximo del PDF |
 | `EXTRACTION_CONFIG_PATH` | *(vacía)* | Ruta al YAML de extracción (default `config/02-config-extraction.yaml`) |
+| `API_KEYS` | *(vacía)* | Claves `X-API-Key` separadas por coma; vacía ⇒ autenticación desactivada |
+| `ALLOWED_ORIGINS` | `*` | Orígenes CORS permitidos separados por coma |
+| `RATE_LIMIT_ENABLED` | `false` | Activa el rate limiting in-app por IP |
+| `RATE_LIMIT_PER_MINUTE` | `120` | Límite global por IP/minuto |
+| `RATE_LIMIT_IA_PER_MINUTE` | `30` | Límite para rutas `/ia/**` |
+| `RATE_LIMIT_REPORTES_PER_MINUTE` | `20` | Límite para `POST /reportes*` |
+
+> **Autenticación (producción):** si `API_KEYS` está configurada, los routers
+> `/reportes`, `/resumenes`, `/kpis` e `/ia` exigen el header `X-API-Key`.
+> `/health`, `/` y `/docs` quedan públicos. El rate limiting in-app activado con
+> `RATE_LIMIT_ENABLED=1` se complementa con el firewall de Vercel.
 
 La configuración de extracción (OCR, preprocesado, detección de tablas y
 `max_pages`) se lee de `config/02-config-extraction.yaml`, con los mismos

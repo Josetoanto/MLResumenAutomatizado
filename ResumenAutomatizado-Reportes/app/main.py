@@ -1,9 +1,12 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Security
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.config import settings
 from app.infrastructure.db.session import init_db
+from app.infrastructure.api.auth import require_api_key
+from app.infrastructure.api.middleware.rate_limit import RateLimitMiddleware
 from app.infrastructure.api.routers import health, reportes, resumenes, kpis, informes_ia
 
 
@@ -20,19 +23,20 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.add_middleware(RateLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
+    allow_origins=settings.allowed_origins_list,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
 app.include_router(health.router)
-app.include_router(reportes.router)
-app.include_router(resumenes.router)
-app.include_router(kpis.router)
-app.include_router(informes_ia.router)
+app.include_router(reportes.router, dependencies=[Security(require_api_key)])
+app.include_router(resumenes.router, dependencies=[Security(require_api_key)])
+app.include_router(kpis.router, dependencies=[Security(require_api_key)])
+app.include_router(informes_ia.router, dependencies=[Security(require_api_key)])
 
 
 @app.get("/")

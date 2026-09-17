@@ -70,6 +70,9 @@ class CargarReporte:
             raise ValueError(
                 f"PDF excede el tamaño máximo de {settings.MAX_PDF_SIZE_MB} MB"
             )
+        with source.open("rb") as f:
+            if f.read(5) != b"%PDF-":
+                raise ValueError("El archivo no es un PDF válido (firma %PDF ausente)")
 
         cfg = load_extraction_config()
         try:
