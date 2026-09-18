@@ -6,3 +6,4 @@
 - 2026-09-13: pdf_parser obtiene texto y tablas por pagina.
 - 2026-09-14: ocr.py se usa cuando la pagina no tiene capa de texto.
 - 2026-09-17: tabla_detector identifica encabezados y filas de KPIs.
+- 2026-09-17: Se compara la estructura del reporte contra plantillas conocidas.
