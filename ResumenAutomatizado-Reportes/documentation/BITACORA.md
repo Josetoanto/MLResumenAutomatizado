@@ -9,3 +9,4 @@
 - 2026-09-17: Se compara la estructura del reporte contra plantillas conocidas.
 - 2026-09-18: Pendiente: normalizar fechas y nombres de periodos.
 - 2026-09-21: Umbrales de confianza y rutas de plantillas configurables.
+- 2026-09-22: models.py define reportes, resumenes y KPIs.
