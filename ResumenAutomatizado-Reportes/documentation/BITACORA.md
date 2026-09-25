@@ -11,3 +11,4 @@
 - 2026-09-21: Umbrales de confianza y rutas de plantillas configurables.
 - 2026-09-22: models.py define reportes, resumenes y KPIs.
 - 2026-09-22: repos.py encapsula las consultas; session.py maneja conexiones.
+- 2026-09-24: /health para monitoreo; /reportes para carga y consulta.
