@@ -14,3 +14,4 @@
 - 2026-09-24: /health para monitoreo; /reportes para carga y consulta.
 - 2026-09-25: kpi_calculator obtiene indicadores agregados por periodo.
 - 2026-09-25: Router kpis expone indicadores por reporte y periodo.
+- 2026-09-26: Se asigna puntaje de calidad a la extraccion.
