@@ -16,3 +16,4 @@
 - 2026-09-25: Router kpis expone indicadores por reporte y periodo.
 - 2026-09-26: Se asigna puntaje de calidad a la extraccion.
 - 2026-09-26: resumen_llm arma el prompt a partir de resumen_general.txt.
+- 2026-09-26: resumen_general, resumen_comparativo, mejorar_informe y otros.
