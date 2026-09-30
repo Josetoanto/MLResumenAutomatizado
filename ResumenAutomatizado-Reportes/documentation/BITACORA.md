@@ -18,3 +18,4 @@
 - 2026-09-26: resumen_llm arma el prompt a partir de resumen_general.txt.
 - 2026-09-26: resumen_general, resumen_comparativo, mejorar_informe y otros.
 - 2026-09-27: comparar_periodos calcula variaciones entre reportes.
+- 2026-09-29: reprocesar_reporte permite repetir extraccion con nueva config.
