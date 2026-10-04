@@ -22,3 +22,4 @@
 - 2026-09-29: buckets.py abstrae el almacenamiento de archivos.
 - 2026-09-30: auth.py valida la API key en cada solicitud.
 - 2026-10-02: Se limita el numero de peticiones por cliente.
+- 2026-10-03: schemas.py define los modelos de entrada y salida.
