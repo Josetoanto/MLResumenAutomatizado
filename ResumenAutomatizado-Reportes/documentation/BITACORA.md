@@ -24,3 +24,4 @@
 - 2026-10-02: Se limita el numero de peticiones por cliente.
 - 2026-10-03: schemas.py define los modelos de entrada y salida.
 - 2026-10-05: Pruebas con pytest para extraccion, KPIs y resumenes.
+- 2026-10-05: test_llm_mock evita llamadas reales al modelo.
