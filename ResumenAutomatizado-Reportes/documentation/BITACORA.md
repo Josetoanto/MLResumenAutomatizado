@@ -26,3 +26,4 @@
 - 2026-10-05: Pruebas con pytest para extraccion, KPIs y resumenes.
 - 2026-10-05: test_llm_mock evita llamadas reales al modelo.
 - 2026-10-06: Reportes enero-marzo 2026 con valores esperados.
+- 2026-10-06: generar_reportes_ejemplo.py crea PDFs sinteticos.
