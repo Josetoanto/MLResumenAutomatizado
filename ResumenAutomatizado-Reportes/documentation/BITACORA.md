@@ -28,3 +28,4 @@
 - 2026-10-06: Reportes enero-marzo 2026 con valores esperados.
 - 2026-10-06: generar_reportes_ejemplo.py crea PDFs sinteticos.
 - 2026-10-07: EDA, validacion de KPIs, OCR y evaluacion de resumenes.
+- 2026-10-11: train.py entrena; validar.py evalua contra ground truth.
