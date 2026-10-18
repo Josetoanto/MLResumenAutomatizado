@@ -31,3 +31,4 @@
 - 2026-10-11: train.py entrena; validar.py evalua contra ground truth.
 - 2026-10-14: pyfunc_model empaqueta el modelo para servirlo.
 - 2026-10-16: modelo_plantilla clasifica el tipo de reporte.
+- 2026-10-17: informes_ia genera informes extendidos a partir de resumenes.
