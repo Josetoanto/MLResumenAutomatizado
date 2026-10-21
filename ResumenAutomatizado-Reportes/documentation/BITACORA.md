@@ -33,3 +33,4 @@
 - 2026-10-16: modelo_plantilla clasifica el tipo de reporte.
 - 2026-10-17: informes_ia genera informes extendidos a partir de resumenes.
 - 2026-10-19: assistente_llm centraliza la llamada al proveedor.
+- 2026-10-21: Prompt evaluar_maestro_estudiante para revisar calidad.
