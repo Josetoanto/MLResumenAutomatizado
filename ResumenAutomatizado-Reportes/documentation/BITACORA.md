@@ -34,3 +34,4 @@
 - 2026-10-17: informes_ia genera informes extendidos a partir de resumenes.
 - 2026-10-19: assistente_llm centraliza la llamada al proveedor.
 - 2026-10-21: Prompt evaluar_maestro_estudiante para revisar calidad.
+- 2026-10-23: Prompt consolidar_institucional para unir varios informes.
