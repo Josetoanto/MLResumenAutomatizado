@@ -37,3 +37,4 @@
 - 2026-10-23: Prompt consolidar_institucional para unir varios informes.
 - 2026-10-23: Dockerfile y docker-compose para entorno local.
 - 2026-10-24: vercel.json y .vercelignore para el despliegue.
+- 2026-10-25: .env.example lista las variables requeridas.
