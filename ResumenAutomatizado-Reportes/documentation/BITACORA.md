@@ -40,3 +40,4 @@
 - 2026-10-25: .env.example lista las variables requeridas.
 - 2026-10-26: procesar_lote ejecuta la carga de varios reportes.
 - 2026-10-27: Pipeline offline y privado para analisis tematico.
+- 2026-10-29: loader, ocr y verify en el modulo ingest.
