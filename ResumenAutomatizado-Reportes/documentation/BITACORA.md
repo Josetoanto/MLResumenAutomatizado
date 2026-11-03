@@ -42,3 +42,4 @@
 - 2026-10-27: Pipeline offline y privado para analisis tematico.
 - 2026-10-29: loader, ocr y verify en el modulo ingest.
 - 2026-11-03: privacy.py anonimiza datos sensibles antes de procesar.
+- 2026-11-03: chunking divide textos; hybrid combina busqueda lexica y vectorial.
