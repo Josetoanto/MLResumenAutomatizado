@@ -44,3 +44,4 @@
 - 2026-11-03: privacy.py anonimiza datos sensibles antes de procesar.
 - 2026-11-03: chunking divide textos; hybrid combina busqueda lexica y vectorial.
 - 2026-11-04: topics/modeling agrupa los textos por tema.
+- 2026-11-05: graph_rag relaciona entidades para recuperar contexto.
