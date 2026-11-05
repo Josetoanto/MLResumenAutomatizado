@@ -43,3 +43,4 @@
 - 2026-10-29: loader, ocr y verify en el modulo ingest.
 - 2026-11-03: privacy.py anonimiza datos sensibles antes de procesar.
 - 2026-11-03: chunking divide textos; hybrid combina busqueda lexica y vectorial.
+- 2026-11-04: topics/modeling agrupa los textos por tema.
