@@ -45,3 +45,4 @@
 - 2026-11-03: chunking divide textos; hybrid combina busqueda lexica y vectorial.
 - 2026-11-04: topics/modeling agrupa los textos por tema.
 - 2026-11-05: graph_rag relaciona entidades para recuperar contexto.
+- 2026-11-06: orchestrator coordina las etapas del pipeline.
