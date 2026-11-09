@@ -47,3 +47,4 @@
 - 2026-11-05: graph_rag relaciona entidades para recuperar contexto.
 - 2026-11-06: orchestrator coordina las etapas del pipeline.
 - 2026-11-07: generator produce fichas con la plantilla ficha.md.
+- 2026-11-08: eval/scoring mide cobertura y coherencia tematica.
