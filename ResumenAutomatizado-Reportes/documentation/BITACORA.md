@@ -49,3 +49,4 @@
 - 2026-11-07: generator produce fichas con la plantilla ficha.md.
 - 2026-11-08: eval/scoring mide cobertura y coherencia tematica.
 - 2026-11-10: config_lote/settings.yaml controla modelos y rutas.
+- 2026-11-11: tests_lote valida topicos y verificacion de ingesta.
