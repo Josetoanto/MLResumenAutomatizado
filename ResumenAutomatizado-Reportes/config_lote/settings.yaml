@@ -1,0 +1,31 @@
+paths:
+  raw: data_lote/raw
+  processed: data_lote/processed
+  index: data_lote/index
+  graph: data_lote/graph/graph.json
+  state: data_lote/state
+  outputs: data_lote/outputs
+  template: config_lote/templates/ficha.md
+llm:
+  model_path: models/llm/qwen2.5-7b-instruct-q4_k_m.gguf
+  n_ctx: 4096
+  n_threads: 6
+  max_tokens: 700
+  temperature: 0.2
+embeddings:
+  # ruta LOCAL al modelo (no se descarga nada). Si no existe, se usa TF-IDF local.
+  model_name_or_path: models/embeddings/paraphrase-multilingual-MiniLM-L12-v2
+  fallback_tfidf: true
+  local_files_only: true
+ocr:
+  lang: spa+eng
+  dpi: 300
+  min_native_words: 30
+index:
+  chunk_chars: 700
+  chunk_overlap: 80
+  top_k: 8
+topics:
+  max_topics: 6
+scoring:
+  weights: {extraction: 0.25, topic_coherence: 0.25, faithfulness: 0.30, coverage: 0.20}

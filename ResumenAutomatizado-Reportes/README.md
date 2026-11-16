@@ -9,7 +9,7 @@ infraestructura (BD, PDF, LLM).
 
 - **Ingesta de PDFs** con deduplicación por hash SHA-256 (`POST /reportes`, `POST /reportes/lote`, `POST /reportes/{id}/reprocesar`).
 - **Extracción híbrida por página**: texto nativo (PyMuPDF) con OCR de respaldo (Tesseract) solo donde falta, preprocesado configurable y lenguajes `spa+eng`.
-- **Detección de tablas en cascada**: camelot (lattice → stream) con pdfplumber como respaldo automático.
+- **Detección de tablas en cascada**: camelot (lattice → stream, opcional vía `requirements-train.txt`) con pdfplumber como respaldo automático.
 - **Cálculo de KPIs** por columna: totales, promedios y variaciones porcentuales.
 - **Resúmenes narrativos** por rango de periodos y **comparaciones** entre periodos mediante LLM (OpenAI), con modo mock sin API key.
 - **Módulo de IA para informes POA**: mejora de informes de área, evaluación "maestro–estudiante" contra un documento de referencia y consolidación institucional (cuatrimestral/anual). La IA solo emite **propuestas preliminares**; el equipo planificador revisa, edita y aprueba.
@@ -23,8 +23,8 @@ infraestructura (BD, PDF, LLM).
 | API | FastAPI, uvicorn, Pydantic v2 |
 | Dominio | Python, arquitectura hexagonal (puertos y adaptadores) |
 | Persistencia | SQLModel / SQLAlchemy, PostgreSQL 16 (o SQLite en local) |
-| Extracción | PyMuPDF, pdfplumber, pytesseract, camelot-py, Pillow |
-| ML / LLM | OpenAI API, scikit-learn, MLflow, pandas, NumPy |
+| Extracción | PyMuPDF, pdfplumber, pytesseract, Pillow (camelot-py opcional en `requirements-train.txt`) |
+| ML / LLM | OpenAI API, pandas, NumPy (scikit-learn, MLflow en `requirements-train.txt`) |
 | Infraestructura | Docker Compose |
 
 ## Estructura del proyecto
@@ -34,24 +34,29 @@ infraestructura (BD, PDF, LLM).
 ├── app/
 │   ├── domain/               # entidades + puertos (hexagonal)
 │   ├── application/          # casos de uso (CargarReporte, GenerarResumen, informes_ia, ...)
-│   └── infrastructure/       # adaptadores: api, db, extraction, ml
+│   └── infrastructure/       # adaptadores: api, db, data, extraction, ml
 ├── config/
 │   ├── 02-config-extraction.yaml
 │   └── prompts/              # prompts de resumen y de IA POA
 ├── tests/                    # suite pytest
-├── training/                 # entrenamiento y validación con MLflow
+├── training/                 # entrenamiento y validación con MLflow (train.py, validar.py)
 ├── documentation/
 │   ├── 01-especificacion-dominio.md
 │   ├── 02-diccionario-datos.md
 │   ├── 03-guia-plantillas.md
 │   ├── api-documentacion.md
 │   ├── DEPLOY.md
-│   ├── reportes_ejemplo/     # PDFs de ejemplo + script generador
+│   ├── openapi.json          # spec OpenAPI exportado
+│   ├── scripts/              # generador de PDFs de ejemplo
+│   ├── reportes_ejemplo/     # PDFs de ejemplo
 │   └── ground_truth/         # ground truth de extracción y resúmenes
 ├── notebooks/                # EDA, OCR, validación de KPIs y evaluación
 ├── docker-compose.yml
 ├── Dockerfile
-└── requirements.txt
+├── vercel.json
+├── requirements.txt          # runtime de la API
+├── requirements-train.txt    # MLflow, scikit-learn, camelot (Docker/entrenamiento)
+└── requirements-analisis.txt # pandas/matplotlib/seaborn/jupyter (notebooks)
 ```
 
 ## Inicio rápido
@@ -69,9 +74,12 @@ curl -s http://localhost:8000/health
 ```bash
 python3.13 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
 uvicorn app.main:app --reload --port 8000
 ```
+
+Sin `.env` la app usa SQLite (`resumen_reportes.db`) y el LLM en modo mock.
+`.env.example` apunta a los servicios de Docker Compose (`db`, `mlflow`); cópialo
+solo si levantas Postgres/MLflow por separado.
 
 ### Cargar los reportes de ejemplo
 
@@ -97,7 +105,7 @@ Docs interactivas: <http://localhost:8000/docs> · MLflow UI: <http://localhost:
 ```
         ┌──────────────────────── App ────────────────────────┐
         │                                                      │
-FasAPI ▶│  application/  ─tools→  domain/ports  ◀─implem─  infrastructure/
+FastAPI ▶│  application/  ─tools→  domain/ports  ◀─implem─  infrastructure/
         │  casos de uso            contratos                  │  adaptadores
         │  CargarReporte           IReporteRepo               │  api/ (routers)
         │  ProcesarLote            IExtractor                 │  db/ (sqlmodel)

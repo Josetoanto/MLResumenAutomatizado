@@ -21,3 +21,9 @@ build/
 !documentation/reportes_ejemplo/*.pdf
 .vercel
 .env*
+
+# sistema_lote: datos, índices, salidas y modelos locales (privado)
+data_lote/
+models/
+config_lote/settings.local.yaml
+sistema_lote/**/__pycache__/
